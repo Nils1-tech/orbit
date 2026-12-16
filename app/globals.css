@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-paper text-ink antialiased;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* A gentle warm grain so the page doesn't feel flat. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1100px 700px at 85% -10%, rgba(200, 92, 50, 0.06), transparent 60%),
+    radial-gradient(900px 600px at -5% 110%, rgba(92, 135, 155, 0.05), transparent 60%);
+  pointer-events: none;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-paper-raised shadow-soft;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-clay-500 text-white hover:bg-clay-600;
+  }
+  .btn-ghost {
+    @apply btn text-ink-soft hover:bg-paper-sunk hover:text-ink;
+  }
+  .btn-outline {
+    @apply btn border border-line bg-paper-raised text-ink hover:border-clay-200 hover:bg-clay-50;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-paper-raised px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-clay-300 focus:outline-none focus:ring-2 focus:ring-clay-100;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-raised px-3 py-1 text-xs font-medium text-ink-soft;
+  }
+}
+
+/* Scrollbars that match the warm theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d8cdbd transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #d8cdbd;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
