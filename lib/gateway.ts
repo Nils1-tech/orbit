@@ -3,24 +3,36 @@
    providers can be swapped without touching the app. Secrets stay here and are
    never sent to the browser.
 
-   Providers used here all speak the OpenAI /chat/completions format
-   (OpenRouter — the proposed initial route — plus Groq and OpenAI). Direct
-   Anthropic/Google can be added later as more routes without changing callers. */
+   Providers used here all speak the OpenAI /chat/completions format. Free tiers
+   (Groq, Google Gemini, Mistral) come first so the launch costs nothing; OpenRouter
+   and OpenAI are paid/BYOK fallbacks. Adding a provider = one entry here. */
 
 import type { Route } from "./models";
 
 type ProviderCfg = { baseURL: string; keyEnv: string; label: string };
 
 const PROVIDERS: Record<Route["provider"], ProviderCfg> = {
-  openrouter: {
-    baseURL: "https://openrouter.ai/api/v1",
-    keyEnv: "OPENROUTER_API_KEY",
-    label: "OpenRouter",
-  },
+  // --- free tiers (no cost to run the launch) ---
   groq: {
     baseURL: "https://api.groq.com/openai/v1",
     keyEnv: "GROQ_API_KEY",
     label: "Groq",
+  },
+  google: {
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    keyEnv: "GOOGLE_API_KEY",
+    label: "Gemini",
+  },
+  mistral: {
+    baseURL: "https://api.mistral.ai/v1",
+    keyEnv: "MISTRAL_API_KEY",
+    label: "Mistral",
+  },
+  // --- paid / bring-your-own-key ---
+  openrouter: {
+    baseURL: "https://openrouter.ai/api/v1",
+    keyEnv: "OPENROUTER_API_KEY",
+    label: "OpenRouter",
   },
   openai: {
     baseURL: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",

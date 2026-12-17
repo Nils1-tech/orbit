@@ -18,12 +18,19 @@ import {
   CircleDot,
   CircleDashed,
   Info,
+  Zap,
+  Lock,
+  Maximize2,
+  Wand2,
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import { MODE_LIST, getMode } from "@/lib/modes";
-import { MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel } from "@/lib/models";
+import { FREE_MODELS, PAID_MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel } from "@/lib/models";
+import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId } from "@/lib/types";
 import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
+
+const SAVED_KEY = "orbit.savedTokens.v1";
 
 const MODE_ICON: Record<ModeId, React.ComponentType<{ className?: string }>> = {
   everyday: PencilLine,
@@ -66,6 +73,20 @@ export default function Workspace() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [modelMenu, setModelMenu] = useState(false);
   const [customModel, setCustomModel] = useState("");
+  const [savedTotal, setSavedTotal] = useState(0);
+  const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
+
+  useEffect(() => {
+    const n = Number(localStorage.getItem(SAVED_KEY) || 0);
+    if (!Number.isNaN(n)) setSavedTotal(n);
+  }, []);
+  const bumpSaved = useCallback((n: number) => {
+    setSavedTotal((prev) => {
+      const next = prev + n;
+      try { localStorage.setItem(SAVED_KEY, String(next)); } catch {}
+      return next;
+    });
+  }, []);
   const [status, setStatus] = useState<{ modelConnected: boolean; searchConnected: boolean } | null>(
     null,
   );
@@ -137,7 +158,7 @@ export default function Workspace() {
     }
   }
 
-  async function send(text: string) {
+  async function send(text: string, opts?: { verbose?: boolean }) {
     const content = text.trim();
     if (!content || loading) return;
 
@@ -181,6 +202,7 @@ export default function Workspace() {
       modelId: withUser.modelId,
       mode: withUser.mode,
       messages: [...conv.messages, userMsg].map((m) => ({ role: m.role, content: m.content })),
+      verbose: opts?.verbose ?? false,
     };
 
     const patch = (fields: Partial<Message>) => {
@@ -212,8 +234,15 @@ export default function Workspace() {
         return;
       }
       const mock = resp.headers.get("X-Orbit-Mock") === "1";
-      const modelLabel = resp.headers.get("X-Orbit-Model") || undefined;
-      patch({ mock, modelLabel });
+      const dec = (v: string | null) => {
+        if (!v) return undefined;
+        try { return decodeURIComponent(v); } catch { return v; }
+      };
+      const modelLabel = dec(resp.headers.get("X-Orbit-Model"));
+      const routerReason = dec(resp.headers.get("X-Orbit-Reason")) || undefined;
+      const saved = Number(resp.headers.get("X-Orbit-Saved") || 0) || 0;
+      patch({ mock, modelLabel, routerReason, savedTokens: saved });
+      if (saved > 0) bumpSaved(saved);
 
       const reader = resp.body?.getReader();
       const decoder = new TextDecoder();
@@ -245,6 +274,22 @@ export default function Workspace() {
     persist(convs.map((c) => (c.id === active.id ? trimmed : c)));
     // re-send after state settles
     setTimeout(() => send(lastUser.content), 30);
+  }
+
+  function insertSkill(skill: Skill) {
+    setInput((prev) => applySkill(skill, prev));
+    taRef.current?.focus();
+  }
+
+  function expandLast() {
+    if (!active) return;
+    const msgs = active.messages;
+    const lastUser = [...msgs].reverse().find((m) => m.role === "user");
+    if (!lastUser) return;
+    const idx = msgs.lastIndexOf(lastUser);
+    const trimmed = { ...active, messages: msgs.slice(0, idx) };
+    persist(convs.map((c) => (c.id === active.id ? trimmed : c)));
+    setTimeout(() => send(lastUser.content, { verbose: true }), 30);
   }
 
   const modeObj = getMode(curMode);
@@ -368,6 +413,17 @@ export default function Workspace() {
 
           <div className="flex-1" />
 
+          {/* Smart savings meter */}
+          {savedTotal > 0 && (
+            <span
+              className="mr-2 hidden items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50 px-2.5 py-1 text-xs font-medium text-sage-700 sm:inline-flex"
+              title="Tokens Orbit saved by routing smartly, trimming old context, and answering concisely"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Saved ~{savedTotal.toLocaleString()} tokens
+            </span>
+          )}
+
           {/* Model picker */}
           <div className="relative">
             <button
@@ -384,13 +440,16 @@ export default function Workspace() {
                 <div className="fixed inset-0 z-10" onClick={() => setModelMenu(false)} />
                 <div className="absolute right-0 z-20 mt-2 flex max-h-[72vh] w-80 flex-col rounded-2xl border border-line bg-paper-raised shadow-lift">
                   <div className="flex-1 overflow-y-auto p-1.5">
+                    <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-sage-700">
+                      Free models — no key needed from you
+                    </p>
                     {FAMILY_ORDER.map((fam) => {
-                      const group = MODELS.filter((m) => m.family === fam);
+                      const group = FREE_MODELS.filter((m) => m.family === fam);
                       if (group.length === 0) return null;
                       return (
                         <div key={fam} className="mb-1">
-                          <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                            {fam === "Auto" ? "Auto — Orbit picks for you" : fam}
+                          <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-medium text-ink-faint">
+                            {fam === "Auto" ? "Smart & Auto" : fam}
                           </p>
                           {group.map((m) => (
                             <button
@@ -398,14 +457,16 @@ export default function Workspace() {
                               onClick={() => setActiveModel(m.id)}
                               className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:bg-paper-sunk"
                             >
-                              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
+                              {m.id === "auto" ? (
+                                <Zap className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
+                              ) : (
+                                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
+                              )}
                               <span className="min-w-0 flex-1">
                                 <span className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-sm font-medium text-ink">{m.name}</span>
                                   <span className="chip">{m.tier}</span>
-                                  {m.free && (
-                                    <span className="chip border-sage-200 bg-sage-50 text-sage-700">Free</span>
-                                  )}
+                                  <span className="chip border-sage-200 bg-sage-50 text-sage-700">Free</span>
                                 </span>
                                 <span className="mt-0.5 block text-xs text-ink-soft">{m.blurb}</span>
                               </span>
@@ -415,6 +476,37 @@ export default function Workspace() {
                         </div>
                       );
                     })}
+
+                    {/* Premium — waitlist */}
+                    <div className="mt-2 border-t border-line pt-2">
+                      <div className="flex items-center justify-between px-3 pb-1">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                          Premium — GPT, Claude, Grok
+                        </p>
+                        <button
+                          onClick={() => { setModelMenu(false); setWaitlistModel("any"); }}
+                          className="text-[11px] font-semibold text-clay-600 hover:text-clay-700"
+                        >
+                          Join waitlist →
+                        </button>
+                      </div>
+                      {PAID_MODELS.map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => { setModelMenu(false); setWaitlistModel(m.name); }}
+                          className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:bg-paper-sunk"
+                        >
+                          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-medium text-ink-soft">{m.name}</span>
+                              <span className="chip border-line bg-paper-sunk text-ink-faint">Waitlist</span>
+                            </span>
+                            <span className="mt-0.5 block text-xs text-ink-faint">Paid — tap to request it</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Any other model: paste an OpenRouter model id (full 300+ roster) */}
@@ -466,11 +558,11 @@ export default function Workspace() {
             )}
 
             {messages.length === 0 ? (
-              <EmptyState mode={curMode} onPick={(s) => send(s)} connected={!!status?.modelConnected} />
+              <EmptyState mode={curMode} onPick={(s) => send(s)} connected={!!status?.modelConnected} onSkill={insertSkill} />
             ) : (
               <div className="space-y-5">
                 {messages.map((m) => (
-                  <Bubble key={m.id} msg={m} onRetry={retryLast} />
+                  <Bubble key={m.id} msg={m} onRetry={retryLast} onExpand={expandLast} />
                 ))}
                 {loading && messages[messages.length - 1]?.content === "" && (
                   <div className="flex items-center gap-1.5 pl-11 text-ink-faint">
@@ -518,6 +610,92 @@ export default function Workspace() {
           </div>
         </div>
       </main>
+
+      {waitlistModel !== null && (
+        <WaitlistModal model={waitlistModel} onClose={() => setWaitlistModel(null)} />
+      )}
+    </div>
+  );
+}
+
+function WaitlistModal({ model, onClose }: { model: string; onClose: () => void }) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [msg, setMsg] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setState("sending");
+    try {
+      const r = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, model }),
+      });
+      const data = await r.json().catch(() => ({ ok: false }));
+      if (r.ok && data.ok) { setState("done"); }
+      else { setState("error"); setMsg(data.error || "Something went wrong."); }
+    } catch {
+      setState("error"); setMsg("Network error — please try again.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-sm rounded-2xl border border-line bg-paper-raised p-6 shadow-lift">
+        <button onClick={onClose} className="absolute right-3 top-3 text-ink-faint hover:text-ink">
+          <X className="h-5 w-5" />
+        </button>
+        {state === "done" ? (
+          <div className="text-center">
+            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-sage-50 text-sage-600">
+              <Check className="h-6 w-6" />
+            </div>
+            <h3 className="font-serif text-xl text-ink">You&apos;re on the list!</h3>
+            <p className="mt-2 text-sm text-ink-soft">
+              We&apos;ll let you know if we add {model === "any" ? "premium models" : model}. Thanks for the interest!
+            </p>
+            <button onClick={onClose} className="btn-primary mt-5 w-full justify-center">Done</button>
+          </div>
+        ) : (
+          <>
+            <div className="mb-1 inline-flex items-center gap-1.5 text-clay-600">
+              <Lock className="h-4 w-4" />
+              <span className="text-xs font-semibold uppercase tracking-wide">Premium model</span>
+            </div>
+            <h3 className="font-serif text-xl text-ink">
+              Want {model === "any" ? "GPT, Claude & more" : model}?
+            </h3>
+            <p className="mt-1.5 text-sm text-ink-soft">
+              Premium models aren&apos;t free to run, so we&apos;re gauging interest first. Leave your email and
+              we&apos;ll tell you when they&apos;re available.
+            </p>
+            <form onSubmit={submit} className="mt-4 space-y-2.5">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="field w-full"
+                autoFocus
+              />
+              {state === "error" && <p className="text-xs text-clay-600">{msg}</p>}
+              <button
+                type="submit"
+                disabled={state === "sending"}
+                className="btn-primary w-full justify-center disabled:opacity-60"
+              >
+                {state === "sending" ? "Joining…" : "Join the waitlist"}
+              </button>
+            </form>
+            <p className="mt-2.5 text-center text-[11px] text-ink-faint">
+              No spam. Just one email if it launches.
+            </p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -526,10 +704,12 @@ function EmptyState({
   mode,
   onPick,
   connected,
+  onSkill,
 }: {
   mode: ModeId;
   onPick: (s: string) => void;
   connected: boolean;
+  onSkill: (s: Skill) => void;
 }) {
   const m = getMode(mode);
   const Icon = MODE_ICON[mode];
@@ -562,11 +742,29 @@ function EmptyState({
           </button>
         ))}
       </div>
+
+      {/* One-tap task skills */}
+      <div className="mx-auto mt-7 max-w-2xl">
+        <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-ink-faint">
+          <Wand2 className="h-3.5 w-3.5" /> Quick skills — one tap sets up the prompt
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {SKILLS.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => onSkill(s)}
+              className="chip gap-1 border-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink-soft transition hover:text-ink hover:shadow-soft"
+            >
+              <span>{s.icon}</span> {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-function Bubble({ msg, onRetry }: { msg: Message; onRetry: () => void }) {
+function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void; onExpand: () => void }) {
   const [copied, setCopied] = useState(false);
   const isUser = msg.role === "user";
 
@@ -593,9 +791,16 @@ function Bubble({ msg, onRetry }: { msg: Message; onRetry: () => void }) {
         <OrbitMark className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        {msg.mock && (
-          <span className="chip mb-1.5 border-clay-100 bg-clay-50 text-clay-700">Sample reply</span>
-        )}
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+          {msg.mock && (
+            <span className="chip border-clay-100 bg-clay-50 text-clay-700">Sample reply</span>
+          )}
+          {msg.routerReason && (
+            <span className="chip inline-flex items-center gap-1 border-sage-200 bg-sage-50 text-sage-700">
+              <Zap className="h-3 w-3" /> {msg.routerReason}
+            </span>
+          )}
+        </div>
         {msg.error ? (
           <div className="rounded-xl border border-clay-100 bg-clay-50 px-3.5 py-2.5 text-sm text-clay-700">
             {msg.error}
@@ -608,12 +813,18 @@ function Bubble({ msg, onRetry }: { msg: Message; onRetry: () => void }) {
         )}
 
         {!msg.error && msg.content && (
-          <div className="mt-2 flex items-center gap-3 text-xs text-ink-faint">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-faint">
             <button onClick={copy} className="inline-flex items-center gap-1 hover:text-ink">
               {copied ? <Check className="h-3.5 w-3.5 text-sage-500" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied" : "Copy"}
             </button>
+            <button onClick={onExpand} className="inline-flex items-center gap-1 hover:text-ink">
+              <Maximize2 className="h-3.5 w-3.5" /> Expand
+            </button>
             {msg.modelLabel && <span className="truncate">· {msg.modelLabel}</span>}
+            {!!msg.savedTokens && msg.savedTokens > 0 && (
+              <span className="text-sage-600">· saved ~{msg.savedTokens.toLocaleString()} tokens</span>
+            )}
           </div>
         )}
       </div>

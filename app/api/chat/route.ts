@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { getMode } from "@/lib/modes";
-import { getModel } from "@/lib/models";
+import { getModel, DEFAULT_MODEL_ID } from "@/lib/models";
 import { resolveRoute, streamChat, streamMock, type ChatMsg } from "@/lib/gateway";
+import { classify, instantReply } from "@/lib/router";
+import { trimHistory, CONCISE_DIRECTIVE, estimateConciseSaving, type WireMsg } from "@/lib/context";
+import { messagesTokens } from "@/lib/tokens";
 import type { ChatRequest } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -32,6 +35,11 @@ function bad(status: number, message: string) {
   });
 }
 
+/** Header-safe: headers must be latin-1; encode anything else. */
+function h(value: string): string {
+  return encodeURIComponent(value);
+}
+
 export async function POST(req: NextRequest) {
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -60,16 +68,64 @@ export async function POST(req: NextRequest) {
   if (total > MAX_TOTAL_CHARS) return bad(400, "This conversation is too large to send.");
 
   const mode = getMode(body.mode);
-  const model = getModel(body.modelId);
+  const requestedId = body.modelId || DEFAULT_MODEL_ID;
+  const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const encoder = new TextEncoder();
+
+  // --- No-waste guard: pure greetings answered instantly, no model call ---
+  if (requestedId === "auto") {
+    const canned = instantReply(lastUser);
+    if (canned) {
+      const saved = messagesTokens(messages); // we avoided sending the whole thread
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(canned));
+          controller.close();
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Orbit-Mock": "0",
+          "X-Orbit-Model": h("Orbit · instant (no model used)"),
+          "X-Orbit-Reason": h("Greeting handled instantly — zero tokens spent"),
+          "X-Orbit-Saved": String(saved),
+        },
+      });
+    }
+  }
+
+  // --- Smart router: only when left on "Orbit Smart" (auto) ---
+  let chosenId = requestedId;
+  let reason = "";
+  if (requestedId === "auto") {
+    const r = classify(lastUser, mode.id);
+    chosenId = r.modelId;
+    reason = r.reason;
+  }
+
+  const model = getModel(chosenId);
   const route = resolveRoute(model.routes);
 
+  // --- Smart memory: trim history to a token budget before sending ---
+  const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
+  const trim = trimHistory(history);
+
+  // --- Concise by default (output tokens are the pricey half) ---
+  const systemText = mode.system + (body.verbose ? "" : CONCISE_DIRECTIVE);
   const chatMessages: ChatMsg[] = [
-    { role: "system", content: mode.system },
-    ...messages.map((m) => ({ role: m.role, content: m.content })),
+    { role: "system", content: systemText },
+    ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
   ];
 
-  const encoder = new TextEncoder();
+  const savedTokens =
+    trim.savedTokens + (body.verbose ? 0 : estimateConciseSaving(trim.sentTokens));
+
   const isMock = !route;
+  const modelLabel = isMock
+    ? "Sample (no model connected)"
+    : `${model.name} · ${route!.provider}/${route!.model}`;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -78,9 +134,7 @@ export async function POST(req: NextRequest) {
         for await (const chunk of gen) controller.enqueue(encoder.encode(chunk));
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Unknown model error";
-        controller.enqueue(
-          encoder.encode(`\n\n[Orbit couldn't reach the model: ${msg}]`),
-        );
+        controller.enqueue(encoder.encode(`\n\n[Orbit couldn't reach the model: ${msg}]`));
       } finally {
         controller.close();
       }
@@ -92,9 +146,9 @@ export async function POST(req: NextRequest) {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Orbit-Mock": isMock ? "1" : "0",
-      "X-Orbit-Model": isMock
-        ? "Sample (no model connected)"
-        : `${model.name} · ${route!.provider}/${route!.model}`,
+      "X-Orbit-Model": h(modelLabel),
+      "X-Orbit-Reason": h(reason),
+      "X-Orbit-Saved": String(Math.max(0, savedTokens)),
     },
   });
 }

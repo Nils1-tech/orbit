@@ -10,6 +10,10 @@ export type Message = {
   citations?: Citation[];
   /** Which model produced this (for transparency). */
   modelLabel?: string;
+  /** Why the router picked that model (shown as a small badge). */
+  routerReason?: string;
+  /** Estimated tokens Orbit saved on this message (smart memory + concise). */
+  savedTokens?: number;
   /** True when the content is a clearly-labeled placeholder, not a live model answer. */
   mock?: boolean;
   error?: string;
@@ -33,4 +37,6 @@ export type ChatRequest = {
   modelId: string;
   mode: ModeId;
   messages: { role: Role; content: string }[];
+  /** When true, Orbit skips concise-mode (user asked to expand). */
+  verbose?: boolean;
 };

@@ -40,8 +40,21 @@ about APIs or tokens.
 
 ## Current state (keep updated)
 - Phase 1 shell complete: workspace UI, modes, model picker, streaming, sample fallback.
-- Live answers work the moment a provider key is set (`GROQ_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY`).
-- Not yet built: real web search (Phase 4), accounts + DB (Phase 3), durable quotas, deploy verification.
+- Product site: 3D landing (`/`), `/product`, hybrid `/news` (live AI feed + own markdown posts), chat at `/chat`.
+- Free-first model strategy: free providers wired (`GROQ_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`);
+  GPT/Claude/Grok are "Premium" gated behind a waitlist (`/api/waitlist`) — they only work with a paid/BYOK
+  key (`OPENROUTER_API_KEY` / `OPENAI_API_KEY`). Picker splits Free vs Premium; `access` field on each model.
+- Smart engine (the differentiator — all heuristic, no extra model call, works in sample mode too):
+  - `lib/router.ts` — content-aware model pick when model = "auto" (Orbit Smart, the default); instant canned
+    replies for greetings (no model call). Reason surfaced via `X-Orbit-Reason` + a UI badge.
+  - `lib/context.ts` — `trimHistory` (keep anchor + recent, drop middle) cuts input tokens on long chats;
+    `CONCISE_DIRECTIVE` appended unless `verbose`. `lib/tokens.ts` — ~4 chars/token estimate.
+  - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in
+    localStorage (`orbit.savedTokens.v1`).
+  - `lib/skills.ts` — one-tap task presets (Study/Work/Everyday) shown as chips in the empty state.
+- Waitlist endpoint logs signups (Vercel logs) but does NOT durably store emails yet — needs Supabase/form svc.
+- Not yet built: real web search (Phase 4), accounts + DB + durable quotas (Phase 3), waitlist persistence,
+  per-user daily limits, deploy verification.
 
 ## What to ask the human about
 Only when a choice changes target audience, costs money, exposes data, touches an external
