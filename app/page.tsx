@@ -13,7 +13,9 @@ import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import HeroSection from "@/components/site/HeroSection";
 import Reveal from "@/components/site/Reveal";
-import { PRODUCTS, NEWS } from "@/lib/site";
+import { PRODUCTS } from "@/lib/site";
+import { getAllPosts } from "@/lib/posts";
+import { ImageIcon } from "lucide-react";
 
 const MODES = [
   {
@@ -58,6 +60,7 @@ const FEATURES = [
 ];
 
 export default function Landing() {
+  const posts = getAllPosts().slice(0, 3);
   return (
     <>
       <Nav />
@@ -168,20 +171,33 @@ export default function Landing() {
             </Reveal>
 
             <div className="mt-10 grid gap-5 md:grid-cols-3">
-              {NEWS.slice(0, 3).map((n, i) => (
-                <Reveal key={n.id} delay={i * 90}>
-                  <article className="card group h-full overflow-hidden">
-                    <div className={`relative h-40 w-full bg-gradient-to-br ${n.gradient}`}>
+              {posts.map((n, i) => (
+                <Reveal key={n.slug} delay={i * 90}>
+                  <a
+                    href={`/news/${n.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="card group block h-full overflow-hidden transition hover:-translate-y-1 hover:shadow-lift"
+                  >
+                    <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-clay-300 via-clay-400 to-clay-600">
+                      {n.cover ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={n.cover} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      ) : (
+                        <div className="grid h-full place-items-center text-white/70">
+                          <ImageIcon className="h-7 w-7" />
+                        </div>
+                      )}
                       <span className="absolute left-3 top-3 rounded-full bg-black/20 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
                         {n.tag}
                       </span>
                     </div>
                     <div className="p-5">
                       <p className="text-xs text-ink-faint">{n.date}</p>
-                      <h3 className="mt-1 font-semibold text-ink">{n.title}</h3>
+                      <h3 className="mt-1 font-semibold text-ink group-hover:text-clay-700">{n.title}</h3>
                       <p className="mt-1.5 text-sm text-ink-soft">{n.excerpt}</p>
                     </div>
-                  </article>
+                  </a>
                 </Reveal>
               ))}
             </div>

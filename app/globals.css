@@ -53,6 +53,44 @@ body::before {
   }
 }
 
+/* Markdown article styling (scoped to published posts). */
+.article-body {
+  @apply text-[15px] leading-relaxed text-ink;
+}
+.article-body > * + * {
+  @apply mt-4;
+}
+.article-body h2 {
+  @apply mt-9 font-serif text-2xl text-ink;
+}
+.article-body h3 {
+  @apply mt-7 text-lg font-semibold text-ink;
+}
+.article-body p {
+  @apply text-ink-soft;
+}
+.article-body a {
+  @apply text-clay-600 underline underline-offset-2 hover:text-clay-700;
+}
+.article-body strong {
+  @apply font-semibold text-ink;
+}
+.article-body ul {
+  @apply list-disc space-y-1.5 pl-5 text-ink-soft;
+}
+.article-body ol {
+  @apply list-decimal space-y-1.5 pl-5 text-ink-soft;
+}
+.article-body blockquote {
+  @apply border-l-2 border-clay-300 bg-clay-50/50 px-4 py-2 italic text-ink-soft;
+}
+.article-body code {
+  @apply rounded bg-paper-sunk px-1.5 py-0.5 text-[0.9em] text-clay-700;
+}
+.article-body img {
+  @apply rounded-xl;
+}
+
 /* Scrollbars that match the warm theme. */
 * {
   scrollbar-width: thin;
