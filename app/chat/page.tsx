@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import { MODE_LIST, getMode } from "@/lib/modes";
-import { MODELS, DEFAULT_MODEL_ID, getModel } from "@/lib/models";
+import { MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel } from "@/lib/models";
 import type { Conversation, Message, ModeId } from "@/lib/types";
 import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
 
@@ -65,6 +65,7 @@ export default function Workspace() {
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [modelMenu, setModelMenu] = useState(false);
+  const [customModel, setCustomModel] = useState("");
   const [status, setStatus] = useState<{ modelConnected: boolean; searchConnected: boolean } | null>(
     null,
   );
@@ -381,28 +382,70 @@ export default function Workspace() {
             {modelMenu && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setModelMenu(false)} />
-                <div className="absolute right-0 z-20 mt-2 w-72 rounded-2xl border border-line bg-paper-raised p-1.5 shadow-lift">
-                  {MODELS.map((m) => (
-                    <button
-                      key={m.id}
-                      onClick={() => setActiveModel(m.id)}
-                      className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-paper-sunk"
+                <div className="absolute right-0 z-20 mt-2 flex max-h-[72vh] w-80 flex-col rounded-2xl border border-line bg-paper-raised shadow-lift">
+                  <div className="flex-1 overflow-y-auto p-1.5">
+                    {FAMILY_ORDER.map((fam) => {
+                      const group = MODELS.filter((m) => m.family === fam);
+                      if (group.length === 0) return null;
+                      return (
+                        <div key={fam} className="mb-1">
+                          <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                            {fam === "Auto" ? "Auto — Orbit picks for you" : fam}
+                          </p>
+                          {group.map((m) => (
+                            <button
+                              key={m.id}
+                              onClick={() => setActiveModel(m.id)}
+                              className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:bg-paper-sunk"
+                            >
+                              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-medium text-ink">{m.name}</span>
+                                  <span className="chip">{m.tier}</span>
+                                  {m.free && (
+                                    <span className="chip border-sage-200 bg-sage-50 text-sage-700">Free</span>
+                                  )}
+                                </span>
+                                <span className="mt-0.5 block text-xs text-ink-soft">{m.blurb}</span>
+                              </span>
+                              {m.id === curModelId && <Check className="mt-0.5 h-4 w-4 shrink-0 text-sage-500" />}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Any other model: paste an OpenRouter model id (full 300+ roster) */}
+                  <div className="border-t border-line p-2.5">
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                      Any other model
+                    </label>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const id = customModel.trim();
+                        if (id) setActiveModel(CUSTOM_PREFIX + id);
+                      }}
+                      className="flex gap-1.5"
                     >
-                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-ink">{m.name}</span>
-                          <span className="chip">{m.tier}</span>
-                        </span>
-                        <span className="mt-0.5 block text-xs text-ink-soft">{m.blurb}</span>
-                      </span>
-                      {m.id === curModelId && <Check className="mt-0.5 h-4 w-4 text-sage-500" />}
-                    </button>
-                  ))}
-                  <p className="px-3 py-2 text-[11px] leading-snug text-ink-faint">
-                    Orbit picks an available provider for each choice. Model availability depends on
-                    provider terms and limits.
-                  </p>
+                      <input
+                        value={customModel}
+                        onChange={(e) => setCustomModel(e.target.value)}
+                        placeholder="e.g. anthropic/claude-3.7-sonnet"
+                        className="field flex-1 py-1.5 text-xs"
+                        spellCheck={false}
+                      />
+                      <button type="submit" className="btn-primary px-3 py-1.5 text-xs" disabled={!customModel.trim()}>
+                        Use
+                      </button>
+                    </form>
+                    <p className="mt-1.5 text-[11px] leading-snug text-ink-faint">
+                      Paste any id from openrouter.ai/models. &quot;Free&quot; models run on a free Groq key;
+                      GPT, Claude and Gemini need a paid key.
+                    </p>
+                  </div>
                 </div>
               </>
             )}
