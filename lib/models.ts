@@ -16,7 +16,7 @@
    Each model has ordered `routes`; the gateway uses the first route whose key is
    set, so free tiers are tried before any paid fallback. */
 
-export type Provider = "groq" | "google" | "mistral" | "openrouter" | "openai";
+export type Provider = "groq" | "google" | "mistral" | "nvidia" | "openrouter" | "openai";
 export type Route = { provider: Provider; model: string };
 
 export type ModelFamily =
@@ -27,6 +27,7 @@ export type ModelFamily =
   | "Qwen"
   | "Moonshot"
   | "Mistral"
+  | "NVIDIA"
   | "OpenAI"
   | "Anthropic"
   | "xAI";
@@ -126,6 +127,17 @@ const FREE: ModelCard[] = [
   // Moonshot (Kimi — free on Groq)
   { id: "kimi-k2", name: "Kimi K2", blurb: "Moonshot's capable open model — free on Groq.", tier: "More capable", family: "Moonshot", access: "free", routes: [{ provider: "groq", model: "moonshotai/kimi-k2-instruct" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
 
+  // NVIDIA NIM (free — needs a free NVIDIA_API_KEY from build.nvidia.com).
+  // These models flow through NVIDIA's OpenAI-compatible endpoint. Where the same
+  // model also exists on Groq, a Groq fallback keeps it answering even before the
+  // NVIDIA key is added; NVIDIA-only cards stay in sample mode until the key is set.
+  { id: "llama-405b", name: "Llama 3.1 405B", blurb: "Meta's largest model — free on NVIDIA NIM.", tier: "More capable", family: "Meta Llama", access: "free", routes: [{ provider: "nvidia", model: "meta/llama-3.1-405b-instruct" }] },
+  { id: "deepseek-r1-full", name: "DeepSeek R1 (full)", blurb: "Full DeepSeek R1 reasoning — free on NVIDIA NIM.", tier: "More capable", family: "DeepSeek", access: "free", routes: [{ provider: "nvidia", model: "deepseek-ai/deepseek-r1" }, { provider: "groq", model: "deepseek-r1-distill-llama-70b" }] },
+  { id: "qwq-32b", name: "Qwen QwQ 32B", blurb: "Qwen's reasoning model — free on NVIDIA NIM.", tier: "More capable", family: "Qwen", access: "free", routes: [{ provider: "nvidia", model: "qwen/qwq-32b" }, { provider: "groq", model: "qwen/qwen3-32b" }] },
+  { id: "mixtral-8x22b", name: "Mixtral 8x22B", blurb: "Mistral's big mixture-of-experts — free on NVIDIA NIM.", tier: "Balanced", family: "Mistral", access: "free", routes: [{ provider: "nvidia", model: "mistralai/mixtral-8x22b-instruct-v0.1" }] },
+  { id: "gemma-27b", name: "Gemma 2 27B", blurb: "Google's larger open model — free on NVIDIA NIM.", tier: "Balanced", family: "Google", access: "free", routes: [{ provider: "nvidia", model: "google/gemma-2-27b-it" }, { provider: "groq", model: "gemma2-9b-it" }] },
+  { id: "nemotron-70b", name: "Llama 3.1 Nemotron 70B", blurb: "NVIDIA's tuned Llama — free on NVIDIA NIM.", tier: "More capable", family: "NVIDIA", access: "free", routes: [{ provider: "nvidia", model: "nvidia/llama-3.1-nemotron-70b-instruct" }] },
+
   // OpenAI open models (GPT-OSS — free on Groq)
   { id: "gpt-oss-120b", name: "GPT-OSS 120B", blurb: "OpenAI's open model — free on Groq.", tier: "More capable", family: "OpenAI", access: "free", routes: [{ provider: "groq", model: "openai/gpt-oss-120b" }] },
   { id: "gpt-oss-20b", name: "GPT-OSS 20B", blurb: "OpenAI's open model — fast & free on Groq.", tier: "Fast", family: "OpenAI", access: "free", routes: [{ provider: "groq", model: "openai/gpt-oss-20b" }] },
@@ -149,7 +161,7 @@ export const PAID_MODELS: ModelCard[] = PAID;
 
 /** Family display order within the free section. */
 export const FAMILY_ORDER: ModelFamily[] = [
-  "Auto", "Google", "Meta Llama", "DeepSeek", "Qwen", "Moonshot", "Mistral", "OpenAI", "Anthropic", "xAI",
+  "Auto", "Google", "Meta Llama", "DeepSeek", "Qwen", "Moonshot", "Mistral", "NVIDIA", "OpenAI", "Anthropic", "xAI",
 ];
 
 export const DEFAULT_MODEL_ID = "auto";

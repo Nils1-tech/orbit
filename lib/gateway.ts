@@ -32,6 +32,12 @@ const PROVIDERS: Record<Route["provider"], ProviderCfg> = {
     keyEnvs: ["MISTRAL_API_KEY", "Mistral_API_KEY"],
     label: "Mistral",
   },
+  nvidia: {
+    // NVIDIA NIM — OpenAI-compatible, big free catalogue (build.nvidia.com)
+    baseURL: process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1",
+    keyEnvs: ["NVIDIA_API_KEY", "Nvidia_API_KEY", "NVIDIA_NIM_API_KEY", "NGC_API_KEY"],
+    label: "NVIDIA",
+  },
   // --- paid / bring-your-own-key ---
   openrouter: {
     baseURL: "https://openrouter.ai/api/v1",
