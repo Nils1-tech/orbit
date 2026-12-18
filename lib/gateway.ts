@@ -9,46 +9,57 @@
 
 import type { Route } from "./models";
 
-type ProviderCfg = { baseURL: string; keyEnv: string; label: string };
+type ProviderCfg = { baseURL: string; keyEnvs: string[]; label: string };
 
+/* keyEnvs lists accepted env-var names per provider, tried in order. We accept
+   common spellings (e.g. GOOGLE_API_KEY / GEMINI_API_KEY / Gemini_API_KEY) so an
+   operator's natural naming in the host dashboard "just works" without a rename.
+   Env names are case-sensitive, so list the casings people actually use. */
 const PROVIDERS: Record<Route["provider"], ProviderCfg> = {
   // --- free tiers (no cost to run the launch) ---
   groq: {
     baseURL: "https://api.groq.com/openai/v1",
-    keyEnv: "GROQ_API_KEY",
+    keyEnvs: ["GROQ_API_KEY", "Groq_API_KEY"],
     label: "Groq",
   },
   google: {
     baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
-    keyEnv: "GOOGLE_API_KEY",
+    keyEnvs: ["GOOGLE_API_KEY", "GEMINI_API_KEY", "Gemini_API_KEY", "Google_API_KEY"],
     label: "Gemini",
   },
   mistral: {
     baseURL: "https://api.mistral.ai/v1",
-    keyEnv: "MISTRAL_API_KEY",
+    keyEnvs: ["MISTRAL_API_KEY", "Mistral_API_KEY"],
     label: "Mistral",
   },
   // --- paid / bring-your-own-key ---
   openrouter: {
     baseURL: "https://openrouter.ai/api/v1",
-    keyEnv: "OPENROUTER_API_KEY",
+    keyEnvs: ["OPENROUTER_API_KEY", "OpenRouter_API_KEY"],
     label: "OpenRouter",
   },
   openai: {
     baseURL: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
-    keyEnv: "OPENAI_API_KEY",
+    keyEnvs: ["OPENAI_API_KEY", "OpenAI_API_KEY"],
     label: "OpenAI",
   },
 };
 
+/* First non-empty value among a provider's accepted env names. */
+function providerKey(provider: Route["provider"]): string | undefined {
+  for (const name of PROVIDERS[provider].keyEnvs) {
+    const v = process.env[name];
+    if (v) return v;
+  }
+  return undefined;
+}
+
 export function routeConfigured(route: Route): boolean {
-  return !!process.env[PROVIDERS[route.provider].keyEnv];
+  return !!providerKey(route.provider);
 }
 
 export function anyProviderConfigured(): boolean {
-  return (Object.keys(PROVIDERS) as Route["provider"][]).some(
-    (p) => !!process.env[PROVIDERS[p].keyEnv],
-  );
+  return (Object.keys(PROVIDERS) as Route["provider"][]).some((p) => !!providerKey(p));
 }
 
 export type ChatMsg = { role: "system" | "user" | "assistant"; content: string };
@@ -68,7 +79,7 @@ function shouldFallThrough(status: number, detail: string): boolean {
 
 async function openResponse(route: Route, messages: ChatMsg[]): Promise<Response> {
   const cfg = PROVIDERS[route.provider];
-  const key = process.env[cfg.keyEnv];
+  const key = providerKey(route.provider);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${key}`,

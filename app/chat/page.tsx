@@ -76,6 +76,9 @@ export default function Workspace() {
   const [customModel, setCustomModel] = useState("");
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
+  // Debounced copy of the draft — suggestions read this, so they settle only
+  // after the user pauses typing (not mid-word on every keystroke).
+  const [deferredInput, setDeferredInput] = useState("");
 
   useEffect(() => {
     const n = Number(localStorage.getItem(SAVED_KEY) || 0);
@@ -88,6 +91,13 @@ export default function Workspace() {
       return next;
     });
   }, []);
+  // Suggestions wait for a typing pause: update deferredInput 600ms after the
+  // last keystroke. Clearing the input (e.g. after send) clears it immediately.
+  useEffect(() => {
+    if (input.trim() === "") { setDeferredInput(""); return; }
+    const id = setTimeout(() => setDeferredInput(input), 600);
+    return () => clearTimeout(id);
+  }, [input]);
   const [status, setStatus] = useState<{ modelConnected: boolean; searchConnected: boolean } | null>(
     null,
   );
@@ -580,15 +590,16 @@ export default function Workspace() {
         {/* Composer */}
         <div className="border-t border-line bg-paper/80 px-3 py-3 backdrop-blur sm:px-5">
           <div className="mx-auto w-full max-w-3xl">
-            {/* Top-3 model suggestions (only on Orbit Smart, when there's a draft) */}
-            {curModelId === "auto" && input.trim().length > 1 && !loading && (
+            {/* Top-3 model suggestions (only on Orbit Smart, after a typing pause).
+                Reads deferredInput so it never flickers mid-word while typing. */}
+            {curModelId === "auto" && deferredInput.trim().length >= 8 && !loading && (
               <div className="mb-2 animate-fade-up">
                 <p className="mb-1.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
                   <Zap className="h-3.5 w-3.5 text-clay-500" />
-                  Suggested for this — tap one, or just send to let Orbit Smart choose:
+                  Best models for this — tap one, send to let Orbit choose, or pick any model yourself:
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {rankModels(input, curMode).map((s) => (
+                  {rankModels(deferredInput, curMode).map((s) => (
                     <button
                       key={s.model.id}
                       onClick={() => send(input, { modelId: s.model.id })}
@@ -604,6 +615,15 @@ export default function Workspace() {
                       </span>
                     </button>
                   ))}
+                  {/* Manual escape hatch — open the full model picker right here */}
+                  <button
+                    onClick={() => setModelMenu(true)}
+                    className="flex items-center gap-1.5 rounded-xl border border-dashed border-line bg-paper px-3 py-1.5 text-xs text-ink-faint transition hover:text-ink hover:shadow-soft"
+                    title="Choose from all available models"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                    <span>More models…</span>
+                  </button>
                 </div>
               </div>
             )}
