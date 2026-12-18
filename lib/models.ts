@@ -51,6 +51,7 @@ const AUTO: ModelCard[] = [
     family: "Auto",
     access: "free",
     routes: [
+      { provider: "groq", model: "openai/gpt-oss-20b" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "google", model: "gemini-1.5-flash" },
       { provider: "openrouter", model: "deepseek/deepseek-chat" },
@@ -64,6 +65,7 @@ const AUTO: ModelCard[] = [
     family: "Auto",
     access: "free",
     routes: [
+      { provider: "groq", model: "openai/gpt-oss-20b" },
       { provider: "groq", model: "llama-3.1-8b-instant" },
       { provider: "google", model: "gemini-1.5-flash" },
       { provider: "openrouter", model: "google/gemini-flash-1.5" },
@@ -77,6 +79,7 @@ const AUTO: ModelCard[] = [
     family: "Auto",
     access: "free",
     routes: [
+      { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "google", model: "gemini-1.5-pro" },
       { provider: "openrouter", model: "deepseek/deepseek-chat" },
@@ -91,7 +94,7 @@ const AUTO: ModelCard[] = [
     access: "free",
     routes: [
       { provider: "google", model: "gemini-1.5-pro" },
-      { provider: "groq", model: "deepseek-r1-distill-llama-70b" },
+      { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "openrouter", model: "deepseek/deepseek-r1" },
     ],
   },
@@ -105,18 +108,18 @@ const FREE: ModelCard[] = [
   { id: "gemma-2", name: "Gemma 2 9B", blurb: "Google's open model — fast on Groq.", tier: "Fast", family: "Google", access: "free", routes: [{ provider: "groq", model: "gemma2-9b-it" }, { provider: "openrouter", model: "google/gemma-2-9b-it" }] },
 
   // Meta Llama (free on Groq)
-  { id: "llama-70b", name: "Llama 3.3 70B", blurb: "Meta's capable open model — free on Groq.", tier: "Balanced", family: "Meta Llama", access: "free", routes: [{ provider: "groq", model: "llama-3.3-70b-versatile" }, { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct" }] },
-  { id: "llama-8b", name: "Llama 3.1 8B", blurb: "Small, very fast Meta model — free on Groq.", tier: "Fast", family: "Meta Llama", access: "free", routes: [{ provider: "groq", model: "llama-3.1-8b-instant" }, { provider: "openrouter", model: "meta-llama/llama-3.1-8b-instruct" }] },
+  { id: "llama-70b", name: "Llama 3.3 70B", blurb: "Meta's capable open model — free on Groq.", tier: "Balanced", family: "Meta Llama", access: "free", routes: [{ provider: "groq", model: "llama-3.3-70b-versatile" }, { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
+  { id: "llama-8b", name: "Llama 3.1 8B", blurb: "Small, very fast Meta model — free on Groq.", tier: "Fast", family: "Meta Llama", access: "free", routes: [{ provider: "groq", model: "llama-3.1-8b-instant" }, { provider: "openrouter", model: "meta-llama/llama-3.1-8b-instruct" }, { provider: "groq", model: "openai/gpt-oss-20b" }] },
 
   // DeepSeek (R1 distill free on Groq)
-  { id: "deepseek-r1", name: "DeepSeek R1", blurb: "Open reasoning model — free (distilled) on Groq.", tier: "More capable", family: "DeepSeek", access: "free", routes: [{ provider: "groq", model: "deepseek-r1-distill-llama-70b" }, { provider: "openrouter", model: "deepseek/deepseek-r1" }] },
-  { id: "deepseek-chat", name: "DeepSeek V3", blurb: "Strong open all-rounder.", tier: "Balanced", family: "DeepSeek", access: "free", routes: [{ provider: "openrouter", model: "deepseek/deepseek-chat" }] },
+  { id: "deepseek-r1", name: "DeepSeek R1", blurb: "Open reasoning model — free (distilled) on Groq.", tier: "More capable", family: "DeepSeek", access: "free", routes: [{ provider: "groq", model: "deepseek-r1-distill-llama-70b" }, { provider: "openrouter", model: "deepseek/deepseek-r1" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
+  { id: "deepseek-chat", name: "DeepSeek V3", blurb: "Strong open all-rounder.", tier: "Balanced", family: "DeepSeek", access: "free", routes: [{ provider: "openrouter", model: "deepseek/deepseek-chat" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
 
   // Qwen (open)
-  { id: "qwen-32b", name: "Qwen 2.5 32B", blurb: "Alibaba's capable open model.", tier: "Balanced", family: "Qwen", access: "free", routes: [{ provider: "groq", model: "qwen-2.5-32b" }, { provider: "openrouter", model: "qwen/qwen-2.5-72b-instruct" }] },
+  { id: "qwen-32b", name: "Qwen 2.5 32B", blurb: "Alibaba's capable open model.", tier: "Balanced", family: "Qwen", access: "free", routes: [{ provider: "groq", model: "qwen-2.5-32b" }, { provider: "openrouter", model: "qwen/qwen-2.5-72b-instruct" }, { provider: "groq", model: "openai/gpt-oss-20b" }] },
 
   // Mistral (free tier)
-  { id: "mistral-small", name: "Mistral Small", blurb: "Fast, efficient Mistral model — free tier.", tier: "Fast", family: "Mistral", access: "free", routes: [{ provider: "mistral", model: "mistral-small-latest" }, { provider: "openrouter", model: "mistralai/mistral-small" }] },
+  { id: "mistral-small", name: "Mistral Small", blurb: "Fast, efficient Mistral model — free tier.", tier: "Fast", family: "Mistral", access: "free", routes: [{ provider: "mistral", model: "mistral-small-latest" }, { provider: "openrouter", model: "mistralai/mistral-small" }, { provider: "groq", model: "openai/gpt-oss-20b" }] },
 ];
 
 /* ---- Layer 4: PREMIUM models (waitlist; only work with a paid/BYOK key) ---- */

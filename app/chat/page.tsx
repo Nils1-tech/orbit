@@ -27,6 +27,7 @@ import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import { MODE_LIST, getMode } from "@/lib/modes";
 import { FREE_MODELS, PAID_MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
+import { rankModels, type Suggestion } from "@/lib/router";
 import type { Conversation, Message, ModeId } from "@/lib/types";
 import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
 
@@ -158,7 +159,7 @@ export default function Workspace() {
     }
   }
 
-  async function send(text: string, opts?: { verbose?: boolean }) {
+  async function send(text: string, opts?: { verbose?: boolean; modelId?: string }) {
     const content = text.trim();
     if (!content || loading) return;
 
@@ -199,7 +200,7 @@ export default function Workspace() {
     setLoading(true);
 
     const payload = {
-      modelId: withUser.modelId,
+      modelId: opts?.modelId ?? withUser.modelId,
       mode: withUser.mode,
       messages: [...conv.messages, userMsg].map((m) => ({ role: m.role, content: m.content })),
       verbose: opts?.verbose ?? false,
@@ -579,6 +580,34 @@ export default function Workspace() {
         {/* Composer */}
         <div className="border-t border-line bg-paper/80 px-3 py-3 backdrop-blur sm:px-5">
           <div className="mx-auto w-full max-w-3xl">
+            {/* Top-3 model suggestions (only on Orbit Smart, when there's a draft) */}
+            {curModelId === "auto" && input.trim().length > 1 && !loading && (
+              <div className="mb-2 animate-fade-up">
+                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
+                  <Zap className="h-3.5 w-3.5 text-clay-500" />
+                  Suggested for this — tap one, or just send to let Orbit Smart choose:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {rankModels(input, curMode).map((s) => (
+                    <button
+                      key={s.model.id}
+                      onClick={() => send(input, { modelId: s.model.id })}
+                      className={`group flex items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-xs transition hover:shadow-soft ${
+                        s.top ? "border-clay-200 bg-clay-50" : "border-line bg-paper-raised"
+                      }`}
+                      title={`Send using ${s.model.name}`}
+                    >
+                      <Sparkles className={`h-3.5 w-3.5 shrink-0 ${s.top ? "text-clay-600" : "text-ink-faint"}`} />
+                      <span>
+                        <span className="font-medium text-ink">{s.model.name}</span>
+                        <span className="ml-1 text-ink-faint">· {s.reason}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className={`flex items-end gap-2 rounded-2xl border border-line bg-paper-raised p-2 shadow-soft focus-within:ring-2 ${accent.ring}`}>
               <textarea
                 ref={taRef}

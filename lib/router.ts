@@ -10,6 +10,7 @@
    short human reason shown in the UI for transparency. */
 
 import type { ModeId } from "./types";
+import { FREE_MODELS, type ModelCard } from "./models";
 
 export type RouteKind = "trivial" | "simple" | "complex";
 export type RouterResult = {
@@ -70,4 +71,50 @@ export function classify(text: string, mode: ModeId): RouterResult {
   }
 
   return { modelId: "balanced", kind: "simple", reason: "Everyday task → Balanced model" };
+}
+
+/* ---- Top-3 model suggestions ----
+   Orbit recommends the best 3 models for the current query (ranked by task fit, cheapest
+   capable first to save tokens). The user can tap one, or ignore it and pick any model
+   from the full picker. Pure heuristic; drawn from the free catalogue. */
+
+export type Suggestion = { model: ModelCard; reason: string; top?: boolean };
+
+const NOTE: Record<string, string> = {
+  "deepseek-r1": "Best for reasoning & code",
+  "gemini-pro": "Strong, long context",
+  "llama-70b": "Great all-rounder",
+  "llama-8b": "Fastest — saves the most tokens",
+  "gemini-flash": "Fast & capable",
+  "mistral-small": "Light & quick",
+  "deepseek-chat": "Solid all-rounder",
+  "qwen-32b": "Good for code",
+  "gemma-2": "Light & quick",
+};
+
+function byId(id: string): ModelCard | undefined {
+  return FREE_MODELS.find((m) => m.id === id);
+}
+
+export function rankModels(text: string, mode: ModeId): Suggestion[] {
+  const t = text.trim();
+  let ids: string[];
+
+  if (mode === "research") {
+    ids = ["gemini-pro", "deepseek-r1", "llama-70b"];
+  } else {
+    const { kind } = classify(t, mode);
+    if (kind === "complex") ids = ["deepseek-r1", "gemini-pro", "llama-70b"];
+    else if (kind === "trivial" || t.length <= 120) ids = ["llama-8b", "gemini-flash", "mistral-small"];
+    else ids = ["llama-70b", "gemini-pro", "deepseek-chat"];
+  }
+
+  return ids
+    .map((id) => byId(id))
+    .filter((m): m is ModelCard => !!m)
+    .map((model, i) => ({
+      model,
+      reason: i === 0 ? `Top pick — ${NOTE[model.id] ?? "recommended"}` : NOTE[model.id] ?? "good option",
+      top: i === 0,
+    }));
 }

@@ -45,11 +45,6 @@ export function routeConfigured(route: Route): boolean {
   return !!process.env[PROVIDERS[route.provider].keyEnv];
 }
 
-/** The first route whose provider key is configured, or null if none are. */
-export function resolveRoute(routes: Route[]): Route | null {
-  return routes.find(routeConfigured) ?? null;
-}
-
 export function anyProviderConfigured(): boolean {
   return (Object.keys(PROVIDERS) as Route["provider"][]).some(
     (p) => !!process.env[PROVIDERS[p].keyEnv],
@@ -60,11 +55,18 @@ export type ChatMsg = { role: "system" | "user" | "assistant"; content: string }
 
 const MAX_OUTPUT_TOKENS = Number(process.env.ORBIT_MAX_OUTPUT_TOKENS || 1200);
 
-/** Stream assistant text deltas for a resolved route. Throws on provider error. */
-export async function* streamChat(
-  route: Route,
-  messages: ChatMsg[],
-): AsyncGenerator<string> {
+/* Which HTTP failures mean "this model/route is unavailable — try the next one"
+   vs "stop, the key itself is bad". Model id drift (providers rename/retire ids),
+   404s and rate limits (429) should fall through to the next provider; auth errors
+   (401/403) should not, because every route for that provider will fail the same way. */
+function shouldFallThrough(status: number, detail: string): boolean {
+  if (status === 404 || status === 429) return true;
+  if (status === 400 && /model|not\s*found|does not exist|decommission|deprecat/i.test(detail))
+    return true;
+  return false;
+}
+
+async function openResponse(route: Route, messages: ChatMsg[]): Promise<Response> {
   const cfg = PROVIDERS[route.provider];
   const key = process.env[cfg.keyEnv];
   const headers: Record<string, string> = {
@@ -75,27 +77,17 @@ export async function* streamChat(
     headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_SITE_URL || "https://orbit.app";
     headers["X-Title"] = "Orbit";
   }
-
-  const resp = await fetch(`${cfg.baseURL}/chat/completions`, {
+  return fetch(`${cfg.baseURL}/chat/completions`, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model: route.model,
-      messages,
-      stream: true,
-      max_tokens: MAX_OUTPUT_TOKENS,
-    }),
+    body: JSON.stringify({ model: route.model, messages, stream: true, max_tokens: MAX_OUTPUT_TOKENS }),
   });
+}
 
-  if (!resp.ok || !resp.body) {
-    const detail = await resp.text().catch(() => "");
-    throw new Error(`${cfg.label} error ${resp.status}: ${detail.slice(0, 300)}`);
-  }
-
-  const reader = resp.body.getReader();
+async function* streamFromResponse(resp: Response): AsyncGenerator<string> {
+  const reader = resp.body!.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -116,6 +108,42 @@ export async function* streamChat(
       }
     }
   }
+}
+
+export type OpenResult =
+  | { kind: "stream"; route: Route; stream: AsyncGenerator<string> }
+  | { kind: "error"; message: string }
+  | { kind: "nokey" };
+
+/* Try each configured route in order. The FIRST route whose request returns OK wins,
+   and we know which one before any bytes stream — so the response label is accurate.
+   A stale model id (404 / "model not found") or a rate limit falls through to the next
+   route; an auth error stops. Returns "nokey" when no route's provider key is set. */
+export async function openChatStream(routes: Route[], messages: ChatMsg[]): Promise<OpenResult> {
+  const configured = routes.filter(routeConfigured);
+  if (configured.length === 0) return { kind: "nokey" };
+
+  let lastError = "";
+  for (let i = 0; i < configured.length; i++) {
+    const route = configured[i];
+    const label = PROVIDERS[route.provider].label;
+    let resp: Response;
+    try {
+      resp = await openResponse(route, messages);
+    } catch (e) {
+      lastError = `${label}: ${e instanceof Error ? e.message : "request failed"}`;
+      continue; // network error → try next route
+    }
+    if (resp.ok && resp.body) {
+      return { kind: "stream", route, stream: streamFromResponse(resp) };
+    }
+    const detail = await resp.text().catch(() => "");
+    lastError = `${label} error ${resp.status}: ${detail.slice(0, 200)}`;
+    const isLast = i === configured.length - 1;
+    if (!isLast && shouldFallThrough(resp.status, detail)) continue;
+    break; // auth error or last route: stop
+  }
+  return { kind: "error", message: lastError || "No model could be reached." };
 }
 
 /* --- Clearly-labeled mock, used only when NO provider key is configured --- */

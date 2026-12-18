@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { getMode } from "@/lib/modes";
 import { getModel, DEFAULT_MODEL_ID } from "@/lib/models";
-import { resolveRoute, streamChat, streamMock, type ChatMsg } from "@/lib/gateway";
+import { openChatStream, streamMock, type ChatMsg } from "@/lib/gateway";
 import { classify, instantReply } from "@/lib/router";
 import { trimHistory, CONCISE_DIRECTIVE, estimateConciseSaving, type WireMsg } from "@/lib/context";
 import { messagesTokens } from "@/lib/tokens";
@@ -106,7 +106,6 @@ export async function POST(req: NextRequest) {
   }
 
   const model = getModel(chosenId);
-  const route = resolveRoute(model.routes);
 
   // --- Smart memory: trim history to a token budget before sending ---
   const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
@@ -122,15 +121,30 @@ export async function POST(req: NextRequest) {
   const savedTokens =
     trim.savedTokens + (body.verbose ? 0 : estimateConciseSaving(trim.sentTokens));
 
-  const isMock = !route;
-  const modelLabel = isMock
-    ? "Sample (no model connected)"
-    : `${model.name} · ${route!.provider}/${route!.model}`;
+  // --- Resolve a working route (auto-falls through stale model ids / rate limits) ---
+  const opened = await openChatStream(model.routes, chatMessages);
+
+  let isMock = false;
+  let modelLabel: string;
+  let gen: AsyncGenerator<string>;
+  if (opened.kind === "nokey") {
+    isMock = true;
+    modelLabel = "Sample (no model connected)";
+    gen = streamMock();
+  } else if (opened.kind === "error") {
+    modelLabel = `${model.name} · unavailable`;
+    const message = opened.message;
+    gen = (async function* () {
+      yield `Sorry — Orbit couldn't reach a model right now.\n\n(${message})\n\nTry another model from the picker, or try again in a moment.`;
+    })();
+  } else {
+    modelLabel = `${model.name} · ${opened.route.provider}/${opened.route.model}`;
+    gen = opened.stream;
+  }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        const gen = route ? streamChat(route, chatMessages) : streamMock();
         for await (const chunk of gen) controller.enqueue(encoder.encode(chunk));
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Unknown model error";

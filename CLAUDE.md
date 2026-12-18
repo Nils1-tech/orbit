@@ -44,9 +44,18 @@ about APIs or tokens.
 - Free-first model strategy: free providers wired (`GROQ_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`);
   GPT/Claude/Grok are "Premium" gated behind a waitlist (`/api/waitlist`) — they only work with a paid/BYOK
   key (`OPENROUTER_API_KEY` / `OPENAI_API_KEY`). Picker splits Free vs Premium; `access` field on each model.
+- Gateway is fallback-aware: `openChatStream(routes, msgs)` tries each configured route in order and the
+  FIRST OK response wins (label known before streaming). Stale model ids (404 / "model not found") and 429
+  rate limits fall through to the next route; auth errors (401/403) stop. This makes the catalogue
+  self-healing against provider model-id drift. Groq ids use current production `openai/gpt-oss-20b/120b`
+  (Groq retired `llama-3.1-8b-instant` etc.); open-model cards carry a gpt-oss fallback so a Groq-only key
+  always answers.
 - Smart engine (the differentiator — all heuristic, no extra model call, works in sample mode too):
-  - `lib/router.ts` — content-aware model pick when model = "auto" (Orbit Smart, the default); instant canned
-    replies for greetings (no model call). Reason surfaced via `X-Orbit-Reason` + a UI badge.
+  - `lib/router.ts` — `classify()` picks the model when on "auto" (Orbit Smart); `instantReply()` canned
+    replies for greetings (no model call); `rankModels()` returns the top-3 suggestions for the current draft.
+    Reason surfaced via `X-Orbit-Reason` + a UI badge.
+  - Top-3 suggestions: when on Orbit Smart with a draft, a row above the composer shows 3 ranked models
+    (tap one to send with it) — user can also just send (auto) or pick any model from the full picker.
   - `lib/context.ts` — `trimHistory` (keep anchor + recent, drop middle) cuts input tokens on long chats;
     `CONCISE_DIRECTIVE` appended unless `verbose`. `lib/tokens.ts` — ~4 chars/token estimate.
   - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in
