@@ -32,7 +32,12 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   `streamMock()` (labeled sample when no key). `resolveRoute()` picks a configured route.
 - Chat API: `app/api/chat/route.ts` — validates size/count, throttles per IP, streams text;
   metadata returned via `X-Orbit-Model` / `X-Orbit-Mock` response headers.
-- Persistence: `lib/store.ts` — browser localStorage for now. Phase 3 swaps to Supabase.
+- Persistence: `lib/store.ts` — browser localStorage for now. Cross-device sync swaps to
+  Neon Postgres (NOT Supabase — owner decision) once a `DATABASE_URL` is set.
+- Auth (OPTIONAL): `auth.ts` (NextAuth v5, Google, JWT sessions — no DB needed to log in).
+  `authConfigured()` gates everything; `/api/status` exposes it; `components/AuthButton.tsx`
+  shows the sign-in/account UI ONLY when configured (self-contained, no SessionProvider).
+  Enable by setting AUTH_SECRET + AUTH_GOOGLE_ID + AUTH_GOOGLE_SECRET on the server.
 
 ## Conventions
 - Tailwind only; warm palette defined in `tailwind.config.ts` (clay/sage/sky + paper/ink).
@@ -83,9 +88,10 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in
     localStorage (`orbit.savedTokens.v1`).
   - `lib/skills.ts` — one-tap task presets (Study/Work/Everyday) shown as chips in the empty state.
-- Waitlist endpoint logs signups (Vercel logs) but does NOT durably store emails yet — needs Supabase/form svc.
-- Not yet built: real web search (Phase 4), accounts + DB + durable quotas (Phase 3), waitlist persistence,
-  per-user daily limits, deploy verification.
+- Waitlist endpoint logs signups (Vercel logs) but does NOT durably store emails yet — needs Neon/form svc.
+- Optional Google login shipped (NextAuth v5, JWT). Still to do: Neon-backed cross-device history
+  sync + durable per-user quotas (needs DATABASE_URL), real web search (Phase 4), waitlist
+  persistence, Google OAuth creds set on Vercel + redirect URI, deploy verification.
 
 ## What to ask the human about
 Only when a choice changes target audience, costs money, exposes data, touches an external

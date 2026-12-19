@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { OrbitWordmark } from "@/components/Logo";
+import AuthButton from "@/components/AuthButton";
 import { NAV } from "@/lib/site";
 
 export default function Nav() {
@@ -34,6 +35,7 @@ export default function Nav() {
               {n.label}
             </Link>
           ))}
+          <AuthButton variant="nav" />
           <Link href="/chat" className="btn-primary ml-2">
             Open Orbit <ArrowRight className="h-4 w-4" />
           </Link>

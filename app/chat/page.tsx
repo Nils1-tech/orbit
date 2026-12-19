@@ -26,6 +26,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
+import AuthButton from "@/components/AuthButton";
 import { MODE_LIST, getMode } from "@/lib/modes";
 import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
@@ -493,6 +494,9 @@ export default function Workspace() {
               </>
             )}
           </div>
+
+          {/* Optional account — appears only when login is configured */}
+          <AuthButton />
         </header>
 
         {/* Conversation / empty state */}
