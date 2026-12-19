@@ -41,9 +41,16 @@ about APIs or tokens.
 ## Current state (keep updated)
 - Phase 1 shell complete: workspace UI, modes, model picker, streaming, sample fallback.
 - Product site: 3D landing (`/`), `/product`, hybrid `/news` (live AI feed + own markdown posts), chat at `/chat`.
-- Free-first model strategy: free providers wired (`GROQ_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`);
-  GPT/Claude/Grok are "Premium" gated behind a waitlist (`/api/waitlist`) — they only work with a paid/BYOK
-  key (`OPENROUTER_API_KEY` / `OPENAI_API_KEY`). Picker splits Free vs Premium; `access` field on each model.
+- Free-first model strategy: free providers wired (`GROQ_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`,
+  `NVIDIA_API_KEY` for NVIDIA NIM's big free catalogue); GPT/Claude/Grok are "Premium" gated behind a
+  waitlist (`/api/waitlist`) — they only work with a paid/BYOK key (`OPENROUTER_API_KEY` / `OPENAI_API_KEY`).
+  Provider key lookup accepts common name variants (e.g. GOOGLE_API_KEY / GEMINI_API_KEY / Gemini_API_KEY).
+  Picker splits Free vs Premium; `access` field on each model. NOTE: no local/Ollama path — Orbit is
+  cloud-only (web), by owner decision; every model runs via a cloud provider.
+- Auto-detection (the durable fix for id drift): `/api/models` → `listAvailableModels()` fetches each
+  configured provider's live OpenAI-compatible `GET /models` (cached 10 min, non-chat ids filtered) so the
+  picker's "All available models" section only ever shows models that truly exist now. Pick one via the
+  `live:<provider>|<model>` id (`makeLiveId` / `liveCard` in models.ts). Curated cards remain as quick-picks.
 - Gateway is fallback-aware: `openChatStream(routes, msgs)` tries each configured route in order and the
   FIRST OK response wins (label known before streaming). Stale model ids (404 / "model not found") and 429
   rate limits fall through to the next route; auth errors (401/403) stop. This makes the catalogue

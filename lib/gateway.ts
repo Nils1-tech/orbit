@@ -68,6 +68,69 @@ export function anyProviderConfigured(): boolean {
   return (Object.keys(PROVIDERS) as Route["provider"][]).some((p) => !!providerKey(p));
 }
 
+/* --- Live model discovery (auto-detect) ---
+   Every provider here is OpenAI-compatible, so each exposes GET {baseURL}/models.
+   We fetch the real list per configured provider and cache it, so the picker only
+   ever shows models that actually exist right now — no more id-drift 404s. */
+export type ProviderModels = { provider: Route["provider"]; label: string; models: string[] };
+
+type Cached = { at: number; ids: string[] };
+const _modelCache = new Map<Route["provider"], Cached>();
+const MODEL_TTL_MS = 10 * 60 * 1000;
+
+// Drop obvious non-chat models (embeddings, audio, safety, rerank) from a list.
+function isChatModel(id: string): boolean {
+  return !/embed|whisper|tts|audio|speech|moderat|rerank|guard|bge|nomic|clip|vision-encoder|parakeet|canary/i.test(
+    id,
+  );
+}
+
+async function fetchProviderModels(provider: Route["provider"]): Promise<string[]> {
+  const key = providerKey(provider);
+  if (!key) return [];
+  const cached = _modelCache.get(provider);
+  if (cached && Date.now() - cached.at < MODEL_TTL_MS) return cached.ids;
+  try {
+    const resp = await fetch(`${PROVIDERS[provider].baseURL}/models`, {
+      headers: { Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    if (!resp.ok) return cached?.ids ?? [];
+    const data = (await resp.json()) as {
+      data?: { id?: string }[];
+      models?: { id?: string; name?: string }[];
+    };
+    const raw = Array.isArray(data.data)
+      ? data.data.map((m) => m.id)
+      : Array.isArray(data.models)
+        ? data.models.map((m) => m.id || m.name)
+        : [];
+    const ids = raw
+      .filter((x): x is string => !!x)
+      // Google's OpenAI layer prefixes ids with "models/"; chat wants the bare name.
+      .map((x) => x.replace(/^models\//, ""))
+      .filter(isChatModel)
+      .sort();
+    _modelCache.set(provider, { at: Date.now(), ids });
+    return ids;
+  } catch {
+    return cached?.ids ?? [];
+  }
+}
+
+/** Live list of available models for every configured provider (non-empty only). */
+export async function listAvailableModels(): Promise<ProviderModels[]> {
+  const providers = (Object.keys(PROVIDERS) as Route["provider"][]).filter((p) => !!providerKey(p));
+  const out = await Promise.all(
+    providers.map(async (p) => ({
+      provider: p,
+      label: PROVIDERS[p].label,
+      models: await fetchProviderModels(p),
+    })),
+  );
+  return out.filter((x) => x.models.length > 0);
+}
+
 export type ChatMsg = { role: "system" | "user" | "assistant"; content: string };
 
 const MAX_OUTPUT_TOKENS = Number(process.env.ORBIT_MAX_OUTPUT_TOKENS || 1200);

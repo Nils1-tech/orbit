@@ -167,8 +167,37 @@ export const FAMILY_ORDER: ModelFamily[] = [
 
 export const DEFAULT_MODEL_ID = "auto";
 export const CUSTOM_PREFIX = "or:";
+// A live auto-detected model: "live:<provider>|<model id>" (| avoids ":" clashes).
+export const LIVE_PREFIX = "live:";
+
+const FREE_PROVIDERS = new Set<Provider>(["groq", "google", "mistral", "nvidia"]);
+
+export function makeLiveId(provider: Provider, model: string): string {
+  return `${LIVE_PREFIX}${provider}|${model}`;
+}
+
+/** Build a card for a live auto-detected model id. */
+export function liveCard(id: string): ModelCard {
+  const rest = id.slice(LIVE_PREFIX.length);
+  const bar = rest.indexOf("|");
+  const provider = (bar >= 0 ? rest.slice(0, bar) : "nvidia") as Provider;
+  const model = bar >= 0 ? rest.slice(bar + 1) : rest;
+  const free = FREE_PROVIDERS.has(provider);
+  return {
+    id,
+    name: model,
+    blurb: `Live model via ${provider}${free ? " — free" : " — needs a paid key"}.`,
+    tier: "Balanced",
+    family: "Auto",
+    access: free ? "free" : "paid",
+    routes: [{ provider, model }],
+  };
+}
 
 export function getModel(id: string): ModelCard {
+  if (typeof id === "string" && id.startsWith(LIVE_PREFIX)) {
+    return liveCard(id);
+  }
   if (typeof id === "string" && id.startsWith(CUSTOM_PREFIX)) {
     const model = id.slice(CUSTOM_PREFIX.length).trim();
     return {

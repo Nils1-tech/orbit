@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import { MODE_LIST, getMode } from "@/lib/modes";
-import { FREE_MODELS, PAID_MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel } from "@/lib/models";
+import { FREE_MODELS, PAID_MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel, makeLiveId } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import { rankModels, type Suggestion } from "@/lib/router";
 import type { Conversation, Message, ModeId } from "@/lib/types";
@@ -101,6 +101,12 @@ export default function Workspace() {
   const [status, setStatus] = useState<{ modelConnected: boolean; searchConnected: boolean } | null>(
     null,
   );
+  // Live auto-detected models per provider (only models that actually exist now).
+  const [liveProviders, setLiveProviders] = useState<
+    { provider: string; label: string; models: string[] }[]
+  >([]);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [liveFilter, setLiveFilter] = useState("");
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -112,6 +118,10 @@ export default function Workspace() {
       .then((r) => r.json())
       .then(setStatus)
       .catch(() => setStatus({ modelConnected: false, searchConnected: false }));
+    fetch("/api/models")
+      .then((r) => r.json())
+      .then((d) => setLiveProviders(Array.isArray(d.providers) ? d.providers : []))
+      .catch(() => setLiveProviders([]));
   }, []);
 
   const active = convs.find((c) => c.id === activeId) || null;
@@ -487,6 +497,75 @@ export default function Workspace() {
                         </div>
                       );
                     })}
+
+                    {/* Live — every model the configured providers actually serve now
+                        (auto-detected via each provider's /models). Guaranteed to work. */}
+                    {liveProviders.length > 0 && (
+                      <div className="mt-2 border-t border-line pt-2">
+                        <button
+                          onClick={() => setLiveOpen((v) => !v)}
+                          className="flex w-full items-center justify-between px-3 pb-1"
+                        >
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+                            All available models ({liveProviders.reduce((n, p) => n + p.models.length, 0)})
+                          </span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 text-ink-faint transition ${liveOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+                        {liveOpen && (
+                          <div>
+                            <div className="px-2 pb-1.5">
+                              <input
+                                value={liveFilter}
+                                onChange={(e) => setLiveFilter(e.target.value)}
+                                placeholder="Filter models…"
+                                className="field w-full py-1.5 text-xs"
+                                spellCheck={false}
+                              />
+                            </div>
+                            {liveProviders.map((p) => {
+                              const q = liveFilter.trim().toLowerCase();
+                              const list = q
+                                ? p.models.filter((m) => m.toLowerCase().includes(q))
+                                : p.models;
+                              if (list.length === 0) return null;
+                              const free = ["groq", "google", "mistral", "nvidia"].includes(p.provider);
+                              return (
+                                <div key={p.provider} className="mb-1">
+                                  <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-medium text-ink-faint">
+                                    {p.label} · {list.length}
+                                  </p>
+                                  {list.slice(0, 60).map((m) => {
+                                    const id = makeLiveId(p.provider as never, m);
+                                    return (
+                                      <button
+                                        key={id}
+                                        onClick={() => setActiveModel(id)}
+                                        className="flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left hover:bg-paper-sunk"
+                                      >
+                                        <span className="min-w-0 flex-1 truncate text-sm text-ink">{m}</span>
+                                        {free ? (
+                                          <span className="chip border-sage-200 bg-sage-50 text-sage-700">Free</span>
+                                        ) : (
+                                          <span className="chip border-line bg-paper-sunk text-ink-faint">Paid</span>
+                                        )}
+                                        {id === curModelId && <Check className="h-4 w-4 shrink-0 text-sage-500" />}
+                                      </button>
+                                    );
+                                  })}
+                                  {list.length > 60 && (
+                                    <p className="px-3 py-0.5 text-[11px] text-ink-faint">
+                                      +{list.length - 60} more — type to filter
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Premium — waitlist */}
                     <div className="mt-2 border-t border-line pt-2">
