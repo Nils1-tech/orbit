@@ -9,3 +9,8 @@ next-env.d.ts
 *.log
 .DS_Store
 .vercel
+
+# Desktop (Electron) build artifacts
+/desktop/node_modules
+/desktop/release
+/desktop/dist

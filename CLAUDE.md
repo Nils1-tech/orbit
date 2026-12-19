@@ -92,6 +92,13 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
 - Optional Google login shipped (NextAuth v5, JWT). Still to do: Neon-backed cross-device history
   sync + durable per-user quotas (needs DATABASE_URL), real web search (Phase 4), waitlist
   persistence, Google OAuth creds set on Vercel + redirect URI, deploy verification.
+- Desktop app: `desktop/` is a separate Electron project (own package.json; NOT part of the Next
+  build). It's a thin native shell that loads the hosted site (`ORBIT_APP_URL`, default the Vercel
+  URL) — no local models (cloud-only). Has tray + global hotkey (Ctrl/Cmd+Shift+O), external links
+  → system browser, a Chrome UA so Google OAuth isn't blocked. Signed installers can't be built in
+  this Linux container; `.github/workflows/desktop.yml` builds Win/.exe, Mac/.dmg, Linux/AppImage
+  on real runners (manual dispatch or `desktop-v*` tag) → download from Actions artifacts. Builds
+  are UNSIGNED for now (OS first-launch warning until a signing cert is added). Icon: `desktop/assets/icon.png`.
 
 ## What to ask the human about
 Only when a choice changes target audience, costs money, exposes data, touches an external

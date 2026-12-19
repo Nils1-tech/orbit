@@ -1,0 +1,51 @@
+name: Build desktop apps
+
+# Builds the Orbit desktop installers on real OS runners (Windows .exe, macOS
+# .dmg, Linux AppImage) and uploads them as downloadable artifacts.
+# Run it manually from the Actions tab, or push a tag like "desktop-v0.1.0".
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build installer
+        run: npm run dist
+        env:
+          # Unsigned builds (no paid signing certificate yet). The OS may warn on
+          # first launch until a certificate is added later.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-${{ matrix.os }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+            desktop/release/*.AppImage
+            desktop/release/*.zip
+            desktop/release/*.blockmap
