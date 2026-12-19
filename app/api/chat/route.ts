@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { getMode } from "@/lib/modes";
-import { getModel, DEFAULT_MODEL_ID } from "@/lib/models";
+import { getEffort, DEFAULT_EFFORT } from "@/lib/models";
 import { openChatStream, streamMock, type ChatMsg } from "@/lib/gateway";
-import { classify, instantReply } from "@/lib/router";
+import { instantReply } from "@/lib/router";
 import { trimHistory, CONCISE_DIRECTIVE, estimateConciseSaving, type WireMsg } from "@/lib/context";
 import { messagesTokens } from "@/lib/tokens";
 import type { ChatRequest } from "@/lib/types";
@@ -68,44 +68,32 @@ export async function POST(req: NextRequest) {
   if (total > MAX_TOTAL_CHARS) return bad(400, "This conversation is too large to send.");
 
   const mode = getMode(body.mode);
-  const requestedId = body.modelId || DEFAULT_MODEL_ID;
+  const tier = getEffort(body.effort || DEFAULT_EFFORT);
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
   const encoder = new TextEncoder();
 
   // --- No-waste guard: pure greetings answered instantly, no model call ---
-  if (requestedId === "auto") {
-    const canned = instantReply(lastUser);
-    if (canned) {
-      const saved = messagesTokens(messages); // we avoided sending the whole thread
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(encoder.encode(canned));
-          controller.close();
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Cache-Control": "no-store",
-          "X-Orbit-Mock": "0",
-          "X-Orbit-Model": h("Orbit · instant (no model used)"),
-          "X-Orbit-Reason": h("Greeting handled instantly — zero tokens spent"),
-          "X-Orbit-Saved": String(saved),
-        },
-      });
-    }
+  // (Still a win at every effort level — a "hi" never needs a big model.)
+  const canned = instantReply(lastUser);
+  if (canned) {
+    const saved = messagesTokens(messages); // we avoided sending the whole thread
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(canned));
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Orbit-Mock": "0",
+        "X-Orbit-Model": h("Orbit · instant"),
+        "X-Orbit-Reason": h("Answered instantly — no tokens spent"),
+        "X-Orbit-Saved": String(saved),
+      },
+    });
   }
-
-  // --- Smart router: only when left on "Orbit Smart" (auto) ---
-  let chosenId = requestedId;
-  let reason = "";
-  if (requestedId === "auto") {
-    const r = classify(lastUser, mode.id);
-    chosenId = r.modelId;
-    reason = r.reason;
-  }
-
-  const model = getModel(chosenId);
 
   // --- Smart memory: trim history to a token budget before sending ---
   const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
@@ -121,24 +109,26 @@ export async function POST(req: NextRequest) {
   const savedTokens =
     trim.savedTokens + (body.verbose ? 0 : estimateConciseSaving(trim.sentTokens));
 
-  // --- Resolve a working route (auto-falls through stale model ids / rate limits) ---
-  const opened = await openChatStream(model.routes, chatMessages);
+  // --- Orbit picks the strongest AVAILABLE model for this effort level ---
+  // (gateway falls through missing keys / stale ids / rate limits to the next route).
+  const opened = await openChatStream(tier.routes, chatMessages);
 
   let isMock = false;
+  // The user-facing label NEVER names the underlying model — it's all "Orbit".
+  const brand = `Orbit · ${tier.name}`;
   let modelLabel: string;
   let gen: AsyncGenerator<string>;
   if (opened.kind === "nokey") {
     isMock = true;
-    modelLabel = "Sample (no model connected)";
+    modelLabel = "Orbit · sample (not connected)";
     gen = streamMock();
   } else if (opened.kind === "error") {
-    modelLabel = `${model.name} · unavailable`;
-    const message = opened.message;
+    modelLabel = `${brand} · reconnecting`;
     gen = (async function* () {
-      yield `Sorry — Orbit couldn't reach a model right now.\n\n(${message})\n\nTry another model from the picker, or try again in a moment.`;
+      yield `Orbit couldn't reach a model just now. Please try again in a moment, or switch the effort level.`;
     })();
   } else {
-    modelLabel = `${model.name} · ${opened.route.provider}/${opened.route.model}`;
+    modelLabel = brand;
     gen = opened.stream;
   }
 
@@ -146,9 +136,10 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       try {
         for await (const chunk of gen) controller.enqueue(encoder.encode(chunk));
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Unknown model error";
-        controller.enqueue(encoder.encode(`\n\n[Orbit couldn't reach the model: ${msg}]`));
+      } catch {
+        controller.enqueue(
+          encoder.encode(`\n\n[Orbit lost the connection mid-reply. Please try again.]`),
+        );
       } finally {
         controller.close();
       }
@@ -161,7 +152,7 @@ export async function POST(req: NextRequest) {
       "Cache-Control": "no-store",
       "X-Orbit-Mock": isMock ? "1" : "0",
       "X-Orbit-Model": h(modelLabel),
-      "X-Orbit-Reason": h(reason),
+      "X-Orbit-Reason": h(""),
       "X-Orbit-Saved": String(Math.max(0, savedTokens)),
     },
   });

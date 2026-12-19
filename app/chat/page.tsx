@@ -7,7 +7,6 @@ import {
   SendHorizonal,
   Menu,
   X,
-  Sparkles,
   Search,
   GraduationCap,
   PencilLine,
@@ -19,15 +18,17 @@ import {
   CircleDashed,
   Info,
   Zap,
+  Gauge,
+  Brain,
+  Rocket,
   Lock,
   Maximize2,
   Wand2,
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import { MODE_LIST, getMode } from "@/lib/modes";
-import { FREE_MODELS, PAID_MODELS, FAMILY_ORDER, CUSTOM_PREFIX, DEFAULT_MODEL_ID, getModel, makeLiveId } from "@/lib/models";
+import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
-import { rankModels, type Suggestion } from "@/lib/router";
 import type { Conversation, Message, ModeId } from "@/lib/types";
 import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
 
@@ -37,6 +38,14 @@ const MODE_ICON: Record<ModeId, React.ComponentType<{ className?: string }>> = {
   everyday: PencilLine,
   research: Search,
   study: GraduationCap,
+};
+
+// Each effort level gets its own icon. The model behind it is never shown.
+const EFFORT_ICON: Record<EffortId, React.ComponentType<{ className?: string }>> = {
+  quick: Zap,
+  balanced: Gauge,
+  smart: Brain,
+  max: Rocket,
 };
 
 // Explicit class maps so Tailwind keeps these in the build (no dynamic strings).
@@ -68,17 +77,13 @@ export default function Workspace() {
   const [convs, setConvs] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mode, setMode] = useState<ModeId>("everyday");
-  const [modelId, setModelId] = useState<string>(DEFAULT_MODEL_ID);
+  const [effort, setEffort] = useState<EffortId>(DEFAULT_EFFORT);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [modelMenu, setModelMenu] = useState(false);
-  const [customModel, setCustomModel] = useState("");
+  const [effortMenu, setEffortMenu] = useState(false);
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
-  // Debounced copy of the draft — suggestions read this, so they settle only
-  // after the user pauses typing (not mid-word on every keystroke).
-  const [deferredInput, setDeferredInput] = useState("");
 
   useEffect(() => {
     const n = Number(localStorage.getItem(SAVED_KEY) || 0);
@@ -91,22 +96,9 @@ export default function Workspace() {
       return next;
     });
   }, []);
-  // Suggestions wait for a typing pause: update deferredInput 600ms after the
-  // last keystroke. Clearing the input (e.g. after send) clears it immediately.
-  useEffect(() => {
-    if (input.trim() === "") { setDeferredInput(""); return; }
-    const id = setTimeout(() => setDeferredInput(input), 600);
-    return () => clearTimeout(id);
-  }, [input]);
   const [status, setStatus] = useState<{ modelConnected: boolean; searchConnected: boolean } | null>(
     null,
   );
-  // Live auto-detected models per provider (only models that actually exist now).
-  const [liveProviders, setLiveProviders] = useState<
-    { provider: string; label: string; models: string[] }[]
-  >([]);
-  const [liveOpen, setLiveOpen] = useState(false);
-  const [liveFilter, setLiveFilter] = useState("");
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -118,16 +110,12 @@ export default function Workspace() {
       .then((r) => r.json())
       .then(setStatus)
       .catch(() => setStatus({ modelConnected: false, searchConnected: false }));
-    fetch("/api/models")
-      .then((r) => r.json())
-      .then((d) => setLiveProviders(Array.isArray(d.providers) ? d.providers : []))
-      .catch(() => setLiveProviders([]));
   }, []);
 
   const active = convs.find((c) => c.id === activeId) || null;
   const messages = active?.messages || [];
   const curMode = active ? active.mode : mode;
-  const curModelId = active ? active.modelId : modelId;
+  const curEffort = (active ? active.effort : effort) || DEFAULT_EFFORT;
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -137,7 +125,7 @@ export default function Workspace() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setModelMenu(false);
+        setEffortMenu(false);
         setSidebarOpen(false);
       }
     };
@@ -170,16 +158,16 @@ export default function Workspace() {
       setMode(m);
     }
   }
-  function setActiveModel(id: string) {
-    setModelMenu(false);
+  function setActiveEffort(id: EffortId) {
+    setEffortMenu(false);
     if (active) {
-      persist(convs.map((c) => (c.id === active.id ? { ...c, modelId: id, updatedAt: Date.now() } : c)));
+      persist(convs.map((c) => (c.id === active.id ? { ...c, effort: id, updatedAt: Date.now() } : c)));
     } else {
-      setModelId(id);
+      setEffort(id);
     }
   }
 
-  async function send(text: string, opts?: { verbose?: boolean; modelId?: string }) {
+  async function send(text: string, opts?: { verbose?: boolean }) {
     const content = text.trim();
     if (!content || loading) return;
 
@@ -191,7 +179,7 @@ export default function Workspace() {
         id: uid(),
         title: titleFrom(content),
         mode: curMode,
-        modelId: curModelId,
+        effort: curEffort,
         messages: [],
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -220,7 +208,7 @@ export default function Workspace() {
     setLoading(true);
 
     const payload = {
-      modelId: opts?.modelId ?? withUser.modelId,
+      effort: withUser.effort,
       mode: withUser.mode,
       messages: [...conv.messages, userMsg].map((m) => ({ role: m.role, content: m.content })),
       verbose: opts?.verbose ?? false,
@@ -314,7 +302,8 @@ export default function Workspace() {
   }
 
   const modeObj = getMode(curMode);
-  const modelObj = getModel(curModelId);
+  const effortObj = getEffort(curEffort);
+  const EffortIcon = EFFORT_ICON[effortObj.id];
   const accent = ACCENT[curMode];
 
   return (
@@ -388,7 +377,7 @@ export default function Workspace() {
           <div className="flex items-center gap-1.5">
             {status?.modelConnected ? (
               <>
-                <CircleDot className="h-3.5 w-3.5 text-sage-500" /> Model connected
+                <CircleDot className="h-3.5 w-3.5 text-sage-500" /> Orbit is online
               </>
             ) : (
               <>
@@ -396,6 +385,12 @@ export default function Workspace() {
               </>
             )}
           </div>
+          <button
+            onClick={() => setWaitlistModel("any")}
+            className="mt-2 inline-flex items-center gap-1.5 text-clay-600 transition hover:text-clay-700"
+          >
+            <Lock className="h-3.5 w-3.5" /> Want GPT-4 / Claude? Join the waitlist
+          </button>
         </div>
       </aside>
 
@@ -438,196 +433,62 @@ export default function Workspace() {
           {savedTotal > 0 && (
             <span
               className="mr-2 hidden items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50 px-2.5 py-1 text-xs font-medium text-sage-700 sm:inline-flex"
-              title="Tokens Orbit saved by routing smartly, trimming old context, and answering concisely"
+              title="Tokens Orbit saved by trimming old context and answering concisely"
             >
               <Zap className="h-3.5 w-3.5" />
               Saved ~{savedTotal.toLocaleString()} tokens
             </span>
           )}
 
-          {/* Model picker */}
+          {/* Effort dial — the ONLY control. Orbit picks the model for the level. */}
           <div className="relative">
             <button
               className="btn-outline py-2 text-sm"
-              onClick={() => setModelMenu((v) => !v)}
+              onClick={() => setEffortMenu((v) => !v)}
+              title="How hard should Orbit think? It picks the best model for you."
             >
-              <Sparkles className="h-4 w-4 text-clay-500" />
-              <span className="hidden sm:inline">{modelObj.name}</span>
-              <span className="chip ml-1 hidden md:inline-flex">{modelObj.tier}</span>
+              <EffortIcon className="h-4 w-4 text-clay-500" />
+              <span className="hidden text-ink-faint sm:inline">Effort:</span>
+              <span>{effortObj.name}</span>
               <ChevronDown className="h-4 w-4 text-ink-faint" />
             </button>
-            {modelMenu && (
+            {effortMenu && (
               <>
-                <div className="fixed inset-0 z-10" onClick={() => setModelMenu(false)} />
-                <div className="absolute right-0 z-20 mt-2 flex max-h-[72vh] w-80 flex-col rounded-2xl border border-line bg-paper-raised shadow-lift">
-                  <div className="flex-1 overflow-y-auto p-1.5">
-                    <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-sage-700">
-                      Free models — no key needed from you
-                    </p>
-                    {FAMILY_ORDER.map((fam) => {
-                      const group = FREE_MODELS.filter((m) => m.family === fam);
-                      if (group.length === 0) return null;
+                <div className="fixed inset-0 z-10" onClick={() => setEffortMenu(false)} />
+                <div className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-2xl border border-line bg-paper-raised shadow-lift">
+                  <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                    Effort — Orbit picks the best model
+                  </p>
+                  <div className="p-1.5">
+                    {EFFORT_TIERS.map((t) => {
+                      const Icon = EFFORT_ICON[t.id];
+                      const on = t.id === effortObj.id;
                       return (
-                        <div key={fam} className="mb-1">
-                          <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-medium text-ink-faint">
-                            {fam === "Auto" ? "Smart & Auto" : fam}
-                          </p>
-                          {group.map((m) => (
-                            <button
-                              key={m.id}
-                              onClick={() => setActiveModel(m.id)}
-                              className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:bg-paper-sunk"
-                            >
-                              {m.id === "auto" ? (
-                                <Zap className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
-                              ) : (
-                                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-clay-500" />
-                              )}
-                              <span className="min-w-0 flex-1">
-                                <span className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-sm font-medium text-ink">{m.name}</span>
-                                  <span className="chip">{m.tier}</span>
-                                  <span className="chip border-sage-200 bg-sage-50 text-sage-700">Free</span>
-                                </span>
-                                <span className="mt-0.5 block text-xs text-ink-soft">{m.blurb}</span>
-                              </span>
-                              {m.id === curModelId && <Check className="mt-0.5 h-4 w-4 shrink-0 text-sage-500" />}
-                            </button>
-                          ))}
-                        </div>
+                        <button
+                          key={t.id}
+                          onClick={() => setActiveEffort(t.id)}
+                          className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-paper-sunk ${
+                            on ? "bg-paper-sunk" : ""
+                          }`}
+                        >
+                          <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-line bg-paper">
+                            <Icon className="h-4 w-4 text-clay-500" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
+                              <span className="text-sm font-semibold text-ink">{t.name}</span>
+                              {on && <Check className="h-4 w-4 text-sage-500" />}
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{t.blurb}</span>
+                          </span>
+                        </button>
                       );
                     })}
-
-                    {/* Live — every model the configured providers actually serve now
-                        (auto-detected via each provider's /models). Guaranteed to work. */}
-                    {liveProviders.length > 0 && (
-                      <div className="mt-2 border-t border-line pt-2">
-                        <button
-                          onClick={() => setLiveOpen((v) => !v)}
-                          className="flex w-full items-center justify-between px-3 pb-1"
-                        >
-                          <span className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
-                            All available models ({liveProviders.reduce((n, p) => n + p.models.length, 0)})
-                          </span>
-                          <ChevronDown
-                            className={`h-3.5 w-3.5 text-ink-faint transition ${liveOpen ? "rotate-180" : ""}`}
-                          />
-                        </button>
-                        {liveOpen && (
-                          <div>
-                            <div className="px-2 pb-1.5">
-                              <input
-                                value={liveFilter}
-                                onChange={(e) => setLiveFilter(e.target.value)}
-                                placeholder="Filter models…"
-                                className="field w-full py-1.5 text-xs"
-                                spellCheck={false}
-                              />
-                            </div>
-                            {liveProviders.map((p) => {
-                              const q = liveFilter.trim().toLowerCase();
-                              const list = q
-                                ? p.models.filter((m) => m.toLowerCase().includes(q))
-                                : p.models;
-                              if (list.length === 0) return null;
-                              const free = ["groq", "google", "mistral", "nvidia"].includes(p.provider);
-                              return (
-                                <div key={p.provider} className="mb-1">
-                                  <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-medium text-ink-faint">
-                                    {p.label} · {list.length}
-                                  </p>
-                                  {list.slice(0, 60).map((m) => {
-                                    const id = makeLiveId(p.provider as never, m);
-                                    return (
-                                      <button
-                                        key={id}
-                                        onClick={() => setActiveModel(id)}
-                                        className="flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left hover:bg-paper-sunk"
-                                      >
-                                        <span className="min-w-0 flex-1 truncate text-sm text-ink">{m}</span>
-                                        {free ? (
-                                          <span className="chip border-sage-200 bg-sage-50 text-sage-700">Free</span>
-                                        ) : (
-                                          <span className="chip border-line bg-paper-sunk text-ink-faint">Paid</span>
-                                        )}
-                                        {id === curModelId && <Check className="h-4 w-4 shrink-0 text-sage-500" />}
-                                      </button>
-                                    );
-                                  })}
-                                  {list.length > 60 && (
-                                    <p className="px-3 py-0.5 text-[11px] text-ink-faint">
-                                      +{list.length - 60} more — type to filter
-                                    </p>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Premium — waitlist */}
-                    <div className="mt-2 border-t border-line pt-2">
-                      <div className="flex items-center justify-between px-3 pb-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                          Premium — GPT, Claude, Grok
-                        </p>
-                        <button
-                          onClick={() => { setModelMenu(false); setWaitlistModel("any"); }}
-                          className="text-[11px] font-semibold text-clay-600 hover:text-clay-700"
-                        >
-                          Join waitlist →
-                        </button>
-                      </div>
-                      {PAID_MODELS.map((m) => (
-                        <button
-                          key={m.id}
-                          onClick={() => { setModelMenu(false); setWaitlistModel(m.name); }}
-                          className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:bg-paper-sunk"
-                        >
-                          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-medium text-ink-soft">{m.name}</span>
-                              <span className="chip border-line bg-paper-sunk text-ink-faint">Waitlist</span>
-                            </span>
-                            <span className="mt-0.5 block text-xs text-ink-faint">Paid — tap to request it</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
                   </div>
-
-                  {/* Any other model: paste an OpenRouter model id (full 300+ roster) */}
-                  <div className="border-t border-line p-2.5">
-                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                      Any other model
-                    </label>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const id = customModel.trim();
-                        if (id) setActiveModel(CUSTOM_PREFIX + id);
-                      }}
-                      className="flex gap-1.5"
-                    >
-                      <input
-                        value={customModel}
-                        onChange={(e) => setCustomModel(e.target.value)}
-                        placeholder="e.g. anthropic/claude-3.7-sonnet"
-                        className="field flex-1 py-1.5 text-xs"
-                        spellCheck={false}
-                      />
-                      <button type="submit" className="btn-primary px-3 py-1.5 text-xs" disabled={!customModel.trim()}>
-                        Use
-                      </button>
-                    </form>
-                    <p className="mt-1.5 text-[11px] leading-snug text-ink-faint">
-                      Paste any id from openrouter.ai/models. &quot;Free&quot; models run on a free Groq key;
-                      GPT, Claude and Gemini need a paid key.
-                    </p>
-                  </div>
+                  <p className="border-t border-line px-4 py-2.5 text-[11px] leading-snug text-ink-faint">
+                    Higher effort = a stronger model and better answers, but more tokens.
+                    Orbit auto-selects the best available model for each level.
+                  </p>
                 </div>
               </>
             )}
@@ -669,44 +530,6 @@ export default function Workspace() {
         {/* Composer */}
         <div className="border-t border-line bg-paper/80 px-3 py-3 backdrop-blur sm:px-5">
           <div className="mx-auto w-full max-w-3xl">
-            {/* Top-3 model suggestions (only on Orbit Smart, after a typing pause).
-                Reads deferredInput so it never flickers mid-word while typing. */}
-            {curModelId === "auto" && deferredInput.trim().length >= 8 && !loading && (
-              <div className="mb-2 animate-fade-up">
-                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
-                  <Zap className="h-3.5 w-3.5 text-clay-500" />
-                  Best models for this — tap one, send to let Orbit choose, or pick any model yourself:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {rankModels(deferredInput, curMode).map((s) => (
-                    <button
-                      key={s.model.id}
-                      onClick={() => send(input, { modelId: s.model.id })}
-                      className={`group flex items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-xs transition hover:shadow-soft ${
-                        s.top ? "border-clay-200 bg-clay-50" : "border-line bg-paper-raised"
-                      }`}
-                      title={`Send using ${s.model.name}`}
-                    >
-                      <Sparkles className={`h-3.5 w-3.5 shrink-0 ${s.top ? "text-clay-600" : "text-ink-faint"}`} />
-                      <span>
-                        <span className="font-medium text-ink">{s.model.name}</span>
-                        <span className="ml-1 text-ink-faint">· {s.reason}</span>
-                      </span>
-                    </button>
-                  ))}
-                  {/* Manual escape hatch — open the full model picker right here */}
-                  <button
-                    onClick={() => setModelMenu(true)}
-                    className="flex items-center gap-1.5 rounded-xl border border-dashed border-line bg-paper px-3 py-1.5 text-xs text-ink-faint transition hover:text-ink hover:shadow-soft"
-                    title="Choose from all available models"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-                    <span>More models…</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
             <div className={`flex items-end gap-2 rounded-2xl border border-line bg-paper-raised p-2 shadow-soft focus-within:ring-2 ${accent.ring}`}>
               <textarea
                 ref={taRef}
@@ -732,8 +555,7 @@ export default function Workspace() {
               </button>
             </div>
             <p className="mt-2 text-center text-[11px] text-ink-faint">
-              Orbit can make mistakes. Check important information. Your prompts are sent to the selected
-              model provider.
+              Orbit can make mistakes — please check important info. Orbit runs on a blend of leading open AI models.
             </p>
           </div>
         </div>
@@ -790,10 +612,10 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
           <>
             <div className="mb-1 inline-flex items-center gap-1.5 text-clay-600">
               <Lock className="h-4 w-4" />
-              <span className="text-xs font-semibold uppercase tracking-wide">Premium model</span>
+              <span className="text-xs font-semibold uppercase tracking-wide">Premium models</span>
             </div>
             <h3 className="font-serif text-xl text-ink">
-              Want {model === "any" ? "GPT, Claude & more" : model}?
+              Want {model === "any" ? "GPT-4, Claude & more" : model}?
             </h3>
             <p className="mt-1.5 text-sm text-ink-soft">
               Premium models aren&apos;t free to run, so we&apos;re gauging interest first. Leave your email and

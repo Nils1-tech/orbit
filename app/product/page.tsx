@@ -10,18 +10,27 @@ import {
   History,
   ShieldCheck,
   Zap,
+  Gauge,
+  Brain,
+  Rocket,
 } from "lucide-react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
-import { OrbitMark } from "@/components/Logo";
-import { MODELS } from "@/lib/models";
+import { EFFORT_TIERS, type EffortId } from "@/lib/models";
 import { PRODUCTS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Product — Orbit Bot",
   description:
-    "Orbit Bot: a friendly multi-model AI workspace with guided modes, a simple model picker, saved history, and privacy by design.",
+    "Orbit Bot: a friendly AI workspace with guided modes, a simple effort dial that picks the right model for you, saved history, and privacy by design.",
+};
+
+const EFFORT_ICON: Record<EffortId, typeof Zap> = {
+  quick: Zap,
+  balanced: Gauge,
+  smart: Brain,
+  max: Rocket,
 };
 
 const MODE_CARDS = [
@@ -32,7 +41,7 @@ const MODE_CARDS = [
 
 const CAPS = [
   { icon: MessagesSquare, title: "Guided modes", desc: "Everyday, Research, and Study — each tuned for the task, all in one chat." },
-  { icon: Zap, title: "Model picker", desc: "Fast, Balanced, or More capable. Orbit routes to an available provider for you." },
+  { icon: Gauge, title: "Effort dial", desc: "Pick Quick, Balanced, Smart or Max — Orbit auto-selects the best model for the job. No model names to learn." },
   { icon: History, title: "Saved history", desc: "Conversations are kept so you can pick up where you left off, and delete anytime." },
   { icon: ShieldCheck, title: "Private by design", desc: "Keys stay server-side; prompts go only to the model you choose." },
 ];
@@ -114,27 +123,35 @@ export default function ProductPage() {
           </div>
         </section>
 
-        {/* models */}
+        {/* effort levels */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <Reveal className="mx-auto max-w-2xl text-center">
-            <h2 className="font-serif text-3xl text-ink sm:text-4xl">Choose the right brain</h2>
+            <h2 className="font-serif text-3xl text-ink sm:text-4xl">One dial, not a menu of models</h2>
             <p className="mt-3 text-ink-soft">
-              A small, friendly set of choices. Orbit picks an available provider behind each one.
+              Just choose how hard Orbit should think. Behind the scenes Orbit picks the strongest
+              available model for that level — and saves your tokens on the easy stuff.
             </p>
           </Reveal>
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {MODELS.map((m, i) => (
-              <Reveal key={m.id} delay={i * 90}>
-                <div className="card h-full p-6">
-                  <div className="flex items-center gap-2">
-                    <OrbitMark className="h-5 w-5" />
-                    <span className="chip">{m.tier}</span>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {EFFORT_TIERS.map((t, i) => {
+              const Icon = EFFORT_ICON[t.id];
+              return (
+                <Reveal key={t.id} delay={i * 90}>
+                  <div className="card h-full p-6">
+                    <div className="flex items-center gap-2">
+                      <div className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-paper">
+                        <Icon className="h-5 w-5 text-clay-500" />
+                      </div>
+                      {t.id === "balanced" && (
+                        <span className="chip border-sage-300/40 bg-sage-100 text-sage-700">Default</span>
+                      )}
+                    </div>
+                    <h3 className="mt-3 text-lg font-semibold text-ink">{t.name}</h3>
+                    <p className="mt-1.5 text-sm text-ink-soft">{t.blurb}</p>
                   </div>
-                  <h3 className="mt-3 text-lg font-semibold text-ink">{m.name}</h3>
-                  <p className="mt-1.5 text-sm text-ink-soft">{m.blurb}</p>
-                </div>
-              </Reveal>
-            ))}
+                </Reveal>
+              );
+            })}
           </div>
         </section>
 

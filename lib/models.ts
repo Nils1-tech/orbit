@@ -215,3 +215,79 @@ export function getModel(id: string): ModelCard {
   }
   return MODELS.find((m) => m.id === id) ?? MODELS.find((m) => m.id === DEFAULT_MODEL_ID)!;
 }
+
+/* ============================================================
+   EFFORT TIERS — the only control the user sees.
+
+   Owner decision: hide model names entirely. Instead of picking a model,
+   the user picks how hard Orbit should think (Quick → Max), and Orbit
+   auto-selects the strongest AVAILABLE model for that level. Each tier is
+   an ordered route list: strongest model first, with a free Groq/Gemini
+   "safety-net" route last so a level ALWAYS answers even if the top model's
+   provider/key is missing or its id has drifted (the gateway falls through
+   404 / rate-limit / missing-key to the next route). Users never see which
+   model ran — the reply is labelled just "Orbit · <level>".
+   ============================================================ */
+export type EffortId = "quick" | "balanced" | "smart" | "max";
+
+export type EffortTier = {
+  id: EffortId;
+  name: string;
+  blurb: string;
+  routes: Route[];
+};
+
+export const EFFORT_TIERS: EffortTier[] = [
+  {
+    id: "quick",
+    name: "Quick",
+    blurb: "Fast & light — everyday questions and quick drafts. Uses the fewest tokens.",
+    routes: [
+      { provider: "groq", model: "openai/gpt-oss-20b" },
+      { provider: "groq", model: "llama-3.3-70b-versatile" },
+      { provider: "google", model: "gemini-flash-latest" },
+    ],
+  },
+  {
+    id: "balanced",
+    name: "Balanced",
+    blurb: "A strong all-rounder for most tasks — the best default.",
+    routes: [
+      { provider: "groq", model: "openai/gpt-oss-120b" },
+      { provider: "groq", model: "llama-3.3-70b-versatile" },
+      { provider: "google", model: "gemini-flash-latest" },
+      { provider: "groq", model: "openai/gpt-oss-20b" },
+    ],
+  },
+  {
+    id: "smart",
+    name: "Smart",
+    blurb: "A bigger model for harder questions, writing and analysis.",
+    routes: [
+      { provider: "nvidia", model: "meta/llama-3.1-405b-instruct" },
+      { provider: "nvidia", model: "deepseek-ai/deepseek-v3" },
+      { provider: "google", model: "gemini-pro-latest" },
+      { provider: "groq", model: "openai/gpt-oss-120b" },
+    ],
+  },
+  {
+    id: "max",
+    name: "Max",
+    blurb: "Deepest reasoning — coding, maths and tricky problems. Slower, costs the most.",
+    routes: [
+      { provider: "nvidia", model: "deepseek-ai/deepseek-r1" },
+      { provider: "nvidia", model: "qwen/qwq-32b" },
+      { provider: "google", model: "gemini-pro-latest" },
+      { provider: "groq", model: "openai/gpt-oss-120b" },
+    ],
+  },
+];
+
+export const DEFAULT_EFFORT: EffortId = "balanced";
+
+export function getEffort(id: string | undefined): EffortTier {
+  return (
+    EFFORT_TIERS.find((t) => t.id === id) ??
+    EFFORT_TIERS.find((t) => t.id === DEFAULT_EFFORT)!
+  );
+}

@@ -4,9 +4,11 @@ Guidance for any AI/engineer continuing this codebase. Keep it short and current
 
 ## What Orbit is
 A friendly AI workspace for students and employees: one chat window with guided modes
-(Everyday / Research / Study), a small friendly model picker, saved history, and (later)
-real web research, accounts, and quotas. Non-technical users should never need to think
-about APIs or tokens.
+(Everyday / Research / Study), a simple effort dial (Quick/Balanced/Smart/Max), saved
+history, and (later) real web research, accounts, and quotas. Non-technical users should
+never need to think about APIs, tokens, OR model names — the models are hidden behind the
+Orbit brand (owner decision): the user picks an effort level and Orbit auto-selects the
+strongest available model for it. Replies are labelled only "Orbit · <level>".
 
 ## Non-negotiable principles
 1. **Honest about capabilities.** Anything mocked, unavailable, or limited is labeled in
@@ -35,11 +37,24 @@ about APIs or tokens.
 ## Conventions
 - Tailwind only; warm palette defined in `tailwind.config.ts` (clay/sage/sky + paper/ink).
   Do NOT build dynamic class strings like `bg-${x}-500` — use the explicit ACCENT maps.
-- Keep the model catalogue small and friendly (tiers: Fast / Balanced / More capable).
+- User-facing control is the Effort dial (Quick/Balanced/Smart/Max), NOT model names — keep
+  model names out of the chat/product UI. Tune a level by editing its `routes` in `EFFORT_TIERS`.
 - Run `npm run build` before declaring a slice done.
 
 ## Current state (keep updated)
-- Phase 1 shell complete: workspace UI, modes, model picker, streaming, sample fallback.
+- EFFORT TIERS (current UX — replaced the model picker): the chat UI shows NO model picker.
+  Instead a single "Effort" dial (Quick / Balanced / Smart / Max) in `app/chat/page.tsx`.
+  `lib/models.ts` → `EFFORT_TIERS` / `getEffort()` / `DEFAULT_EFFORT` ("balanced"): each tier
+  is an ordered `routes` list (strongest model first, free Groq/Gemini safety-net route last so
+  a level ALWAYS answers). `/api/chat` takes `{ effort }` (not `modelId`), runs the chosen
+  tier's routes through the gateway's fallback chain, and labels the reply ONLY "Orbit · <level>"
+  (`X-Orbit-Model`) — the underlying model name is never sent to the browser. Greetings still get
+  the instant zero-token reply ("Orbit · instant"). Conversation stores `effort`; legacy `modelId`
+  on old saved convs is ignored (getEffort defaults to Balanced). The old model picker, top-3
+  suggestions and live `/api/models` picker UI were removed; `/product` shows the 4 tiers, not
+  model names. `lib/models.ts` still exports the old MODELS/getModel/etc. (unused by UI) and
+  `router.ts` keeps classify/rankModels (unused) — harmless, left for reference.
+- Phase 1 shell complete: workspace UI, modes, streaming, sample fallback.
 - Product site: 3D landing (`/`), `/product`, hybrid `/news` (live AI feed + own markdown posts), chat at `/chat`.
 - Free-first model strategy: free providers wired (`GROQ_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`,
   `NVIDIA_API_KEY` for NVIDIA NIM's big free catalogue); GPT/Claude/Grok are "Premium" gated behind a

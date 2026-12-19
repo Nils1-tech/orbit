@@ -1,3 +1,5 @@
+import type { EffortId } from "./models";
+
 export type Role = "user" | "assistant";
 
 export type Citation = { title: string; url: string };
@@ -26,7 +28,10 @@ export type Conversation = {
   id: string;
   title: string;
   mode: ModeId;
-  modelId: string;
+  /** How hard Orbit should think. Orbit picks the model within this level. */
+  effort: EffortId;
+  /** Legacy field from older saved conversations (model picker era); ignored. */
+  modelId?: string;
   messages: Message[];
   createdAt: number;
   updatedAt: number;
@@ -34,7 +39,8 @@ export type Conversation = {
 
 /** Wire format for the chat API request. */
 export type ChatRequest = {
-  modelId: string;
+  /** Effort level — Orbit auto-selects the model for it. */
+  effort: EffortId;
   mode: ModeId;
   messages: { role: Role; content: string }[];
   /** When true, Orbit skips concise-mode (user asked to expand). */
