@@ -51,16 +51,13 @@ export function trimHistory(messages: WireMsg[]): TrimResult {
   };
 }
 
-/** A concise-mode directive appended to the system prompt unless the user asked to expand. */
-export const CONCISE_DIRECTIVE =
-  "\n\nAnswer concisely and directly — give the useful answer without padding, " +
-  "long preambles, or restating the question. Use short paragraphs or tight bullet " +
-  "points. If the user needs more, they can ask you to expand.";
+/* Length is governed by the persona ("match your length to the question"), NOT by a
+   terse directive — that was making answers feel robotic and cut-off. We only add a
+   nudge when the user explicitly taps "Expand". */
 
-/** Rough tokens a concise answer saves vs a verbose one (for the savings meter). */
-export function estimateConciseSaving(promptTokens: number): number {
-  // Concise replies run ~35% shorter on output; output is the pricey half.
-  return Math.round(promptTokens * 0.15);
-}
+/** Appended ONLY when the user asked to go deeper (the Expand button). */
+export const STYLE_VERBOSE =
+  "\n\nThe person asked you to expand on your previous answer — go deeper with more " +
+  "detail, step-by-step reasoning, and concrete examples. Take the space you need.";
 
 export { approxTokens };

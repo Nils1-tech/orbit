@@ -133,7 +133,10 @@ export async function listAvailableModels(): Promise<ProviderModels[]> {
 
 export type ChatMsg = { role: "system" | "user" | "assistant"; content: string };
 
-const MAX_OUTPUT_TOKENS = Number(process.env.ORBIT_MAX_OUTPUT_TOKENS || 1200);
+// Room for a thorough answer (was 1200 — too short, made replies feel cut off).
+const MAX_OUTPUT_TOKENS = Number(process.env.ORBIT_MAX_OUTPUT_TOKENS || 2048);
+// A touch of warmth so replies read naturally rather than flat/robotic.
+const TEMPERATURE = Number(process.env.ORBIT_TEMPERATURE || 0.7);
 
 /* Which HTTP failures mean "this model/route is unavailable — try the next one"
    vs "stop, the key itself is bad". Model id drift (providers rename/retire ids),
@@ -160,7 +163,13 @@ async function openResponse(route: Route, messages: ChatMsg[]): Promise<Response
   return fetch(`${cfg.baseURL}/chat/completions`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ model: route.model, messages, stream: true, max_tokens: MAX_OUTPUT_TOKENS }),
+    body: JSON.stringify({
+      model: route.model,
+      messages,
+      stream: true,
+      max_tokens: MAX_OUTPUT_TOKENS,
+      temperature: TEMPERATURE,
+    }),
   });
 }
 

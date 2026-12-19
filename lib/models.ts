@@ -242,10 +242,12 @@ export const EFFORT_TIERS: EffortTier[] = [
     id: "quick",
     name: "Quick",
     blurb: "Fast & light — everyday questions and quick drafts. Uses the fewest tokens.",
+    // Llama 3.3 70B leads: fast on Groq AND warm/conversational. gpt-oss is a terse
+    // last-resort fallback only.
     routes: [
-      { provider: "groq", model: "openai/gpt-oss-20b" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "google", model: "gemini-flash-latest" },
+      { provider: "groq", model: "openai/gpt-oss-20b" },
     ],
   },
   {
@@ -253,20 +255,22 @@ export const EFFORT_TIERS: EffortTier[] = [
     name: "Balanced",
     blurb: "A strong all-rounder for most tasks — the best default.",
     routes: [
-      { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "google", model: "gemini-flash-latest" },
-      { provider: "groq", model: "openai/gpt-oss-20b" },
+      { provider: "groq", model: "openai/gpt-oss-120b" },
     ],
   },
   {
     id: "smart",
     name: "Smart",
     blurb: "A bigger model for harder questions, writing and analysis.",
+    // Big NVIDIA models first; always falls back to the warm Llama 3.3 70B (known-good
+    // on Groq) before the terse gpt-oss, so quality stays high even if NVIDIA drifts.
     routes: [
       { provider: "nvidia", model: "meta/llama-3.1-405b-instruct" },
       { provider: "nvidia", model: "deepseek-ai/deepseek-v3" },
       { provider: "google", model: "gemini-pro-latest" },
+      { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "groq", model: "openai/gpt-oss-120b" },
     ],
   },
@@ -276,8 +280,9 @@ export const EFFORT_TIERS: EffortTier[] = [
     blurb: "Deepest reasoning — coding, maths and tricky problems. Slower, costs the most.",
     routes: [
       { provider: "nvidia", model: "deepseek-ai/deepseek-r1" },
-      { provider: "nvidia", model: "qwen/qwq-32b" },
+      { provider: "nvidia", model: "meta/llama-3.1-405b-instruct" },
       { provider: "google", model: "gemini-pro-latest" },
+      { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "groq", model: "openai/gpt-oss-120b" },
     ],
   },

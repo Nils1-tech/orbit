@@ -3,7 +3,7 @@ import { getMode } from "@/lib/modes";
 import { getEffort, DEFAULT_EFFORT } from "@/lib/models";
 import { openChatStream, streamMock, type ChatMsg } from "@/lib/gateway";
 import { instantReply } from "@/lib/router";
-import { trimHistory, CONCISE_DIRECTIVE, estimateConciseSaving, type WireMsg } from "@/lib/context";
+import { trimHistory, STYLE_VERBOSE, type WireMsg } from "@/lib/context";
 import { messagesTokens } from "@/lib/tokens";
 import type { ChatRequest } from "@/lib/types";
 
@@ -99,15 +99,15 @@ export async function POST(req: NextRequest) {
   const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
   const trim = trimHistory(history);
 
-  // --- Concise by default (output tokens are the pricey half) ---
-  const systemText = mode.system + (body.verbose ? "" : CONCISE_DIRECTIVE);
+  // --- Natural length by default (persona governs it); only nudge on Expand ---
+  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "");
   const chatMessages: ChatMsg[] = [
     { role: "system", content: systemText },
     ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
   ];
 
-  const savedTokens =
-    trim.savedTokens + (body.verbose ? 0 : estimateConciseSaving(trim.sentTokens));
+  // Only count REAL savings (smart-memory history trimming) — honest, not estimated.
+  const savedTokens = trim.savedTokens;
 
   // --- Orbit picks the strongest AVAILABLE model for this effort level ---
   // (gateway falls through missing keys / stale ids / rate limits to the next route).

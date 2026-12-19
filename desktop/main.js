@@ -6,8 +6,10 @@
 const { app, BrowserWindow, Menu, Tray, shell, globalShortcut, nativeImage } = require("electron");
 const path = require("path");
 
-// Which site to load. Override with ORBIT_APP_URL for staging / local dev.
-const APP_URL = process.env.ORBIT_APP_URL || "https://orbit-eight-virid.vercel.app";
+// Which page to load on launch. We open the WORKSPACE (/chat) directly, not the
+// marketing homepage — the desktop app should feel like an app, not a website.
+// Override the whole URL with ORBIT_APP_URL for staging / local dev.
+const APP_URL = process.env.ORBIT_APP_URL || "https://orbit-eight-virid.vercel.app/chat";
 
 // A normal Chrome UA — some sign-in providers (e.g. Google) block logins from
 // user-agents they consider "embedded browsers". Electron's Chromium is fine,

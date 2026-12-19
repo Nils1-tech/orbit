@@ -86,8 +86,14 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
     Reason surfaced via `X-Orbit-Reason` + a UI badge.
   - Top-3 suggestions: when on Orbit Smart with a draft, a row above the composer shows 3 ranked models
     (tap one to send with it) — user can also just send (auto) or pick any model from the full picker.
-  - `lib/context.ts` — `trimHistory` (keep anchor + recent, drop middle) cuts input tokens on long chats;
-    `CONCISE_DIRECTIVE` appended unless `verbose`. `lib/tokens.ts` — ~4 chars/token estimate.
+  - `lib/context.ts` — `trimHistory` (keep anchor + recent, drop middle) cuts input tokens on long chats.
+    NOTE: the old `CONCISE_DIRECTIVE` was REMOVED — it made replies terse/robotic ("cut-to-cut"). Length is
+    now governed by the warm `PERSONA` in `lib/modes.ts` ("match length to the question"); only the Expand
+    button adds `STYLE_VERBOSE`. `lib/tokens.ts` — ~4 chars/token estimate.
+  - TONE/QUALITY: every mode prompt is now `build(persona + specialty + honesty)` where PERSONA makes Orbit
+    warm, conversational and thorough (the big lever on feeling "smart" like GPT/Claude). Gateway sends
+    `temperature 0.7` and `max_tokens 2048` (was 1200). EFFORT_TIERS lead with warm/strong models
+    (Llama 3.3 70B / Gemini / big NVIDIA) and keep terse `gpt-oss` only as a last-resort fallback.
   - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in
     localStorage (`orbit.savedTokens.v1`).
   - `lib/skills.ts` — one-tap task presets (Study/Work/Everyday) shown as chips in the empty state.
