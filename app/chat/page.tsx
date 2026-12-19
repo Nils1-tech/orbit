@@ -24,6 +24,7 @@ import {
   Lock,
   Maximize2,
   Wand2,
+  RefreshCw,
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import AuthButton from "@/components/AuthButton";
@@ -32,6 +33,7 @@ import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/mo
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId } from "@/lib/types";
 import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
+import { fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
 
 const SAVED_KEY = "orbit.savedTokens.v1";
 
@@ -85,6 +87,7 @@ export default function Workspace() {
   const [effortMenu, setEffortMenu] = useState(false);
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
+  const [syncOn, setSyncOn] = useState(false);
 
   useEffect(() => {
     const n = Number(localStorage.getItem(SAVED_KEY) || 0);
@@ -104,13 +107,42 @@ export default function Workspace() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  // Load persisted conversations + backend status once.
+  // Cross-device sync plumbing. syncRef gates it (true only when logged in AND a
+  // DATABASE_URL is set server-side); convsRef holds the latest list for the
+  // debounced pusher so streaming updates don't fire a request per token.
+  const syncRef = useRef(false);
+  const convsRef = useRef<Conversation[]>([]);
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => { convsRef.current = convs; }, [convs]);
+  const schedulePush = useCallback(() => {
+    if (!syncRef.current) return;
+    if (pushTimer.current) clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(() => { pushRemote(convsRef.current); }, 1500);
+  }, []);
+
+  // Load persisted conversations + backend status once, then (if logged in and
+  // the server has a DB) pull remote history, merge it in, and push local-only
+  // conversations up. All of this no-ops safely when logged out or no DB.
   useEffect(() => {
-    setConvs(loadConversations());
-    fetch("/api/status")
-      .then((r) => r.json())
-      .then(setStatus)
-      .catch(() => setStatus({ modelConnected: false, searchConnected: false }));
+    const local = loadConversations();
+    setConvs(local);
+    (async () => {
+      let st: { modelConnected: boolean; searchConnected: boolean; authConfigured?: boolean } | null = null;
+      try { st = await (await fetch("/api/status")).json(); } catch {}
+      setStatus(st || { modelConnected: false, searchConnected: false });
+      if (!st?.authConfigured) return; // login not enabled → local only
+      let sess: { user?: unknown } | null = null;
+      try { sess = await (await fetch("/api/auth/session")).json(); } catch {}
+      if (!sess?.user) return; // not signed in → local only
+      const remote = await fetchRemote();
+      if (!remote || !remote.synced) return; // 401, or no DATABASE_URL
+      const merged = mergeConversations(loadConversations(), remote.conversations);
+      setConvs(merged);
+      saveConversations(merged);
+      syncRef.current = true;
+      setSyncOn(true);
+      pushRemote(merged); // upload anything that existed only on this device
+    })();
   }, []);
 
   const active = convs.find((c) => c.id === activeId) || null;
@@ -137,7 +169,8 @@ export default function Workspace() {
   const persist = useCallback((next: Conversation[]) => {
     setConvs(next);
     saveConversations(next);
-  }, []);
+    schedulePush();
+  }, [schedulePush]);
 
   function startNew() {
     setActiveId(null);
@@ -149,6 +182,7 @@ export default function Workspace() {
   function deleteConv(id: string) {
     const next = convs.filter((c) => c.id !== id);
     persist(next);
+    if (syncRef.current) deleteRemote(id);
     if (activeId === id) setActiveId(null);
   }
 
@@ -270,6 +304,7 @@ export default function Workspace() {
       patch({ error: "Network error — please check your connection and try again." });
     } finally {
       setLoading(false);
+      schedulePush(); // sync the finished exchange (no-op when sync is off)
     }
   }
 
@@ -336,7 +371,8 @@ export default function Workspace() {
           </p>
           {convs.length === 0 && (
             <p className="px-2 py-6 text-sm text-ink-faint">
-              Your conversations will appear here. They&apos;re saved on this device for now.
+              Your conversations will appear here.{" "}
+              {syncOn ? "They sync across your devices." : "They're saved on this device."}
             </p>
           )}
           <ul className="space-y-0.5">
@@ -386,6 +422,11 @@ export default function Workspace() {
               </>
             )}
           </div>
+          {syncOn && (
+            <div className="mt-1 flex items-center gap-1.5 text-sage-600">
+              <RefreshCw className="h-3.5 w-3.5" /> Synced across your devices
+            </div>
+          )}
           <button
             onClick={() => setWaitlistModel("any")}
             className="mt-2 inline-flex items-center gap-1.5 text-clay-600 transition hover:text-clay-700"

@@ -32,8 +32,11 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   `streamMock()` (labeled sample when no key). `resolveRoute()` picks a configured route.
 - Chat API: `app/api/chat/route.ts` — validates size/count, throttles per IP, streams text;
   metadata returned via `X-Orbit-Model` / `X-Orbit-Mock` response headers.
-- Persistence: `lib/store.ts` — browser localStorage for now. Cross-device sync swaps to
-  Neon Postgres (NOT Supabase — owner decision) once a `DATABASE_URL` is set.
+- Persistence: `lib/store.ts` — browser localStorage (always the source of truth / offline
+  fallback). Cross-device sync is wired: `lib/db.ts` (Neon Postgres, NOT Supabase — owner
+  decision) + `app/api/conversations` (GET/PUT/DELETE, auth-gated + DB-gated) + `lib/sync.ts`
+  (client merge/push/delete). Active ONLY when the user is signed in AND `DATABASE_URL` is set;
+  otherwise every sync call no-ops and Orbit stays on localStorage.
 - Auth (OPTIONAL): `auth.ts` (NextAuth v5, Google, JWT sessions — no DB needed to log in).
   `authConfigured()` gates everything; `/api/status` exposes it; `components/AuthButton.tsx`
   shows the sign-in/account UI ONLY when configured (self-contained, no SessionProvider).
@@ -89,9 +92,14 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
     localStorage (`orbit.savedTokens.v1`).
   - `lib/skills.ts` — one-tap task presets (Study/Work/Everyday) shown as chips in the empty state.
 - Waitlist endpoint logs signups (Vercel logs) but does NOT durably store emails yet — needs Neon/form svc.
-- Optional Google login shipped (NextAuth v5, JWT). Still to do: Neon-backed cross-device history
-  sync + durable per-user quotas (needs DATABASE_URL), real web search (Phase 4), waitlist
-  persistence, Google OAuth creds set on Vercel + redirect URI, deploy verification.
+- Optional Google login shipped (NextAuth v5, JWT) and VERIFIED live on Vercel by the owner.
+- Cross-device history sync shipped (`lib/db.ts` + `/api/conversations` + `lib/sync.ts`): on login,
+  Orbit pulls the user's cloud conversations, merges with local (newest `updatedAt` wins), and
+  debounce-pushes changes; delete removes the cloud row too. Needs `DATABASE_URL` (a free Neon
+  pooled connection string) set on Vercel + redeploy to turn on — until then it silently stays local.
+  A small "Synced across your devices" indicator shows in the sidebar when active.
+- Still to do: durable per-user quotas (needs the DB, schema can extend), real web search (Phase 4),
+  waitlist persistence, desktop installer build (run `.github/workflows/desktop.yml` on GitHub).
 - Desktop app: `desktop/` is a separate Electron project (own package.json; NOT part of the Next
   build). It's a thin native shell that loads the hosted site (`ORBIT_APP_URL`, default the Vercel
   URL) — no local models (cloud-only). Has tray + global hotkey (Ctrl/Cmd+Shift+O), external links
