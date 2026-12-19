@@ -117,8 +117,8 @@ const FREE: ModelCard[] = [
   { id: "llama-8b", name: "Llama 3.1 8B", blurb: "Small, very fast Meta model — free on Groq.", tier: "Fast", family: "Meta Llama", access: "free", routes: [{ provider: "groq", model: "llama-3.1-8b-instant" }, { provider: "openrouter", model: "meta-llama/llama-3.1-8b-instruct" }, { provider: "groq", model: "openai/gpt-oss-20b" }] },
 
   // DeepSeek (R1 distill free on Groq)
-  { id: "deepseek-r1", name: "DeepSeek R1", blurb: "Open reasoning model — free (distilled) on Groq.", tier: "More capable", family: "DeepSeek", access: "free", routes: [{ provider: "groq", model: "deepseek-r1-distill-llama-70b" }, { provider: "openrouter", model: "deepseek/deepseek-r1" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
-  { id: "deepseek-chat", name: "DeepSeek V3", blurb: "Strong open all-rounder.", tier: "Balanced", family: "DeepSeek", access: "free", routes: [{ provider: "openrouter", model: "deepseek/deepseek-chat" }, { provider: "groq", model: "deepseek-r1-distill-llama-70b" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
+  { id: "deepseek-r1", name: "DeepSeek R1", blurb: "Full DeepSeek R1 reasoning — free on NVIDIA NIM.", tier: "More capable", family: "DeepSeek", access: "free", routes: [{ provider: "nvidia", model: "deepseek-ai/deepseek-r1" }, { provider: "openrouter", model: "deepseek/deepseek-r1" }, { provider: "groq", model: "deepseek-r1-distill-llama-70b" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
+  { id: "deepseek-chat", name: "DeepSeek V3", blurb: "Strong open all-rounder — free on NVIDIA NIM.", tier: "Balanced", family: "DeepSeek", access: "free", routes: [{ provider: "nvidia", model: "deepseek-ai/deepseek-v3" }, { provider: "openrouter", model: "deepseek/deepseek-chat" }, { provider: "groq", model: "openai/gpt-oss-120b" }] },
 
   // Qwen (open — free on Groq)
   { id: "qwen3-32b", name: "Qwen 3 32B", blurb: "Alibaba's newest open model — free on Groq.", tier: "Balanced", family: "Qwen", access: "free", routes: [{ provider: "groq", model: "qwen/qwen3-32b" }, { provider: "openrouter", model: "qwen/qwen-2.5-72b-instruct" }, { provider: "groq", model: "openai/gpt-oss-20b" }] },
