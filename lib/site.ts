@@ -3,9 +3,47 @@
 
 export const NAV = [
   { label: "Product", href: "/product" },
+  { label: "Download", href: "/download" },
   { label: "News", href: "/news" },
   { label: "Open app", href: "/chat" },
 ];
+
+/* Desktop installers. These point at the rolling "desktop-latest" GitHub Release
+   that the Build desktop apps workflow publishes — stable URLs that never change
+   between builds. Anyone can download them without a GitHub account. */
+export const GITHUB_REPO = "https://github.com/Nils1-tech/orbit";
+const DL_BASE = `${GITHUB_REPO}/releases/download/desktop-latest`;
+
+export type Download = {
+  os: string;
+  file: string;
+  href: string;
+  note: string;
+};
+
+export const DOWNLOADS: Download[] = [
+  {
+    os: "Windows",
+    file: "Orbit-Windows-Setup.exe",
+    href: `${DL_BASE}/Orbit-Windows-Setup.exe`,
+    note: 'First launch: "More info" → "Run anyway" (unsigned for now).',
+  },
+  {
+    os: "macOS",
+    file: "Orbit-macOS.dmg",
+    href: `${DL_BASE}/Orbit-macOS.dmg`,
+    note: "First launch: right-click the app → Open (unsigned for now).",
+  },
+  {
+    os: "Linux",
+    file: "Orbit-Linux.AppImage",
+    href: `${DL_BASE}/Orbit-Linux.AppImage`,
+    note: "Make it executable (chmod +x), then double-click to run.",
+  },
+];
+
+/** All releases page — a safe fallback link if a direct asset 404s. */
+export const RELEASES_URL = `${GITHUB_REPO}/releases/latest`;
 
 export type Product = {
   slug: string;

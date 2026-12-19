@@ -9,6 +9,10 @@ on:
     tags:
       - "desktop-v*"
 
+# The release job needs to create/update a GitHub Release (public download page).
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -51,3 +55,34 @@ jobs:
             desktop/release/*.AppImage
             desktop/release/*.zip
             desktop/release/*.blockmap
+
+  # Publishes all three installers to ONE public GitHub Release that anyone can
+  # download without a GitHub login. Uses a rolling "desktop-latest" tag so the
+  # download links on the site never change between builds.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all installers
+        uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+
+      - name: Publish rolling "latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: Orbit Desktop — latest build
+          body: |
+            The latest Orbit desktop installers.
+
+            - **Windows:** `Orbit-Windows-Setup.exe` (first launch: "More info" → "Run anyway")
+            - **macOS:** `Orbit-macOS.dmg` (first launch: right-click → Open)
+            - **Linux:** `Orbit-Linux.AppImage` (`chmod +x`, then run)
+
+            Unsigned for now — a signing certificate will remove the first-launch warning later.
+          files: |
+            installers/Orbit-Windows-Setup.exe
+            installers/Orbit-macOS.dmg
+            installers/Orbit-Linux.AppImage

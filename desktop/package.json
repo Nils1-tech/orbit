@@ -32,11 +32,13 @@
     "mac": {
       "target": "dmg",
       "category": "public.app-category.productivity",
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.png",
+      "artifactName": "Orbit-macOS.${ext}"
     },
     "win": {
       "target": "nsis",
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.png",
+      "artifactName": "Orbit-Windows-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -46,7 +48,8 @@
     "linux": {
       "target": "AppImage",
       "category": "Utility",
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.png",
+      "artifactName": "Orbit-Linux.${ext}"
     }
   }
 }
