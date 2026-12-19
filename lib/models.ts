@@ -55,7 +55,7 @@ const AUTO: ModelCard[] = [
     routes: [
       { provider: "groq", model: "openai/gpt-oss-20b" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
-      { provider: "google", model: "gemini-1.5-flash" },
+      { provider: "google", model: "gemini-flash-latest" },
       { provider: "openrouter", model: "deepseek/deepseek-chat" },
     ],
   },
@@ -69,7 +69,7 @@ const AUTO: ModelCard[] = [
     routes: [
       { provider: "groq", model: "openai/gpt-oss-20b" },
       { provider: "groq", model: "llama-3.1-8b-instant" },
-      { provider: "google", model: "gemini-1.5-flash" },
+      { provider: "google", model: "gemini-flash-latest" },
       { provider: "openrouter", model: "google/gemini-flash-1.5" },
     ],
   },
@@ -83,7 +83,7 @@ const AUTO: ModelCard[] = [
     routes: [
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
-      { provider: "google", model: "gemini-1.5-pro" },
+      { provider: "google", model: "gemini-pro-latest" },
       { provider: "openrouter", model: "deepseek/deepseek-chat" },
     ],
   },
@@ -95,7 +95,7 @@ const AUTO: ModelCard[] = [
     family: "Auto",
     access: "free",
     routes: [
-      { provider: "google", model: "gemini-1.5-pro" },
+      { provider: "google", model: "gemini-pro-latest" },
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "openrouter", model: "deepseek/deepseek-r1" },
     ],
@@ -104,10 +104,11 @@ const AUTO: ModelCard[] = [
 
 /* ---- Layer 3: named FREE models (routed to free providers first) ---- */
 const FREE: ModelCard[] = [
-  // Google (Gemini free tier via AI Studio; Gemma open via Groq)
-  { id: "gemini-2-flash", name: "Gemini 2.0 Flash", blurb: "Google's newest fast model — free tier.", tier: "Fast", family: "Google", access: "free", routes: [{ provider: "google", model: "gemini-2.0-flash" }, { provider: "google", model: "gemini-1.5-flash" }] },
-  { id: "gemini-flash", name: "Gemini 1.5 Flash", blurb: "Google's fast model — free tier.", tier: "Fast", family: "Google", access: "free", routes: [{ provider: "google", model: "gemini-1.5-flash" }, { provider: "openrouter", model: "google/gemini-flash-1.5" }] },
-  { id: "gemini-pro", name: "Gemini 1.5 Pro", blurb: "Google's capable long-context model — free tier.", tier: "More capable", family: "Google", access: "free", routes: [{ provider: "google", model: "gemini-1.5-pro" }, { provider: "openrouter", model: "google/gemini-pro-1.5" }] },
+  // Google (Gemini free tier via AI Studio; Gemma open via Groq).
+  // Use the "-latest" aliases so Google's version bumps don't 404 us, with a
+  // concrete 2.5 id as fallback. (Gemini 1.5 / 2.0 ids are retired on the API.)
+  { id: "gemini-flash", name: "Gemini Flash", blurb: "Google's fast model — free tier.", tier: "Fast", family: "Google", access: "free", routes: [{ provider: "google", model: "gemini-flash-latest" }, { provider: "google", model: "gemini-2.5-flash" }] },
+  { id: "gemini-pro", name: "Gemini Pro", blurb: "Google's capable model — free tier.", tier: "More capable", family: "Google", access: "free", routes: [{ provider: "google", model: "gemini-pro-latest" }, { provider: "google", model: "gemini-2.5-pro" }, { provider: "google", model: "gemini-flash-latest" }] },
   { id: "gemma-2", name: "Gemma 2 9B", blurb: "Google's open model — fast on Groq.", tier: "Fast", family: "Google", access: "free", routes: [{ provider: "groq", model: "gemma2-9b-it" }, { provider: "openrouter", model: "google/gemma-2-9b-it" }] },
 
   // Meta Llama (free on Groq)
