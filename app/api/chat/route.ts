@@ -1,17 +1,21 @@
 import { NextRequest } from "next/server";
 import { getMode } from "@/lib/modes";
 import { getEffort, DEFAULT_EFFORT } from "@/lib/models";
-import { openChatStream, streamMock, type ChatMsg } from "@/lib/gateway";
+import { openChatStream, streamMock, anyProviderConfigured, type ChatMsg } from "@/lib/gateway";
 import { instantReply } from "@/lib/router";
 import { trimHistory, STYLE_VERBOSE, type WireMsg } from "@/lib/context";
 import { messagesTokens } from "@/lib/tokens";
+import { resolveCaller } from "@/lib/account";
+import { consume } from "@/lib/quota";
+import { effortAllowed } from "@/lib/plans";
 import type { ChatRequest } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Guardrails (architect: validate size, limit output, throttle abuse).
-const MAX_MESSAGES = 40;
+// Absolute ceiling; the per-plan conversation cap (plans.ts) is enforced below.
+const MAX_MESSAGES = 120;
 const MAX_CHARS_PER_MSG = 12_000;
 const MAX_TOTAL_CHARS = 48_000;
 
@@ -95,6 +99,38 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // --- Plan gating + daily quota (freemium) ---
+  // Resolve who's calling and their plan. Greetings above are free and never
+  // reach here; sample mode (no provider key) is not metered.
+  const { userId, plan } = await resolveCaller();
+
+  if (messages.length > plan.maxConversationMessages) {
+    return bad(
+      400,
+      `This conversation is too long for the ${plan.name} plan. Start a new chat, or upgrade to Pro for longer conversations.`,
+    );
+  }
+
+  if (!effortAllowed(plan, tier.id)) {
+    return bad(
+      403,
+      `The ${tier.name} effort level is a Pro feature. Upgrade to unlock it, or pick a lower level.`,
+    );
+  }
+
+  const providerOn = anyProviderConfigured();
+  let quota = { used: 0, limit: plan.dailyMessages, remaining: plan.dailyMessages };
+  if (providerOn) {
+    const q = await consume({ userId, ip, plan });
+    if (!q.ok) {
+      return bad(
+        429,
+        `You've used all ${q.limit} messages for today on the ${plan.name} plan. It resets at midnight UTC — or upgrade to Pro for more.`,
+      );
+    }
+    quota = { used: q.used, limit: q.limit, remaining: q.remaining };
+  }
+
   // --- Smart memory: trim history to a token budget before sending ---
   const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
   const trim = trimHistory(history);
@@ -154,6 +190,10 @@ export async function POST(req: NextRequest) {
       "X-Orbit-Model": h(modelLabel),
       "X-Orbit-Reason": h(""),
       "X-Orbit-Saved": String(Math.max(0, savedTokens)),
+      "X-Orbit-Plan": plan.id,
+      "X-Orbit-Used": String(quota.used),
+      "X-Orbit-Limit": String(quota.limit),
+      "X-Orbit-Remaining": String(quota.remaining),
     },
   });
 }

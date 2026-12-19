@@ -88,6 +88,15 @@ export default function Workspace() {
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
   const [syncOn, setSyncOn] = useState(false);
+  const [plan, setPlan] = useState<{
+    plan: string;
+    planName: string;
+    allowedEfforts: EffortId[];
+    used: number;
+    limit: number;
+    remaining: number;
+    authed: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const n = Number(localStorage.getItem(SAVED_KEY) || 0);
@@ -144,6 +153,15 @@ export default function Workspace() {
       pushRemote(merged); // upload anything that existed only on this device
     })();
   }, []);
+
+  // Load the caller's plan + today's usage (gates Max + powers the usage meter).
+  const refreshPlan = useCallback(async () => {
+    try {
+      const p = await (await fetch("/api/plan")).json();
+      setPlan(p);
+    } catch {}
+  }, []);
+  useEffect(() => { refreshPlan(); }, [refreshPlan]);
 
   const active = convs.find((c) => c.id === activeId) || null;
   const messages = active?.messages || [];
@@ -274,6 +292,7 @@ export default function Workspace() {
       if (!resp.ok) {
         const data = await resp.json().catch(() => ({ error: "Request failed." }));
         patch({ error: data.error || `Error ${resp.status}` });
+        refreshPlan(); // reflect a hit daily limit in the meter
         setLoading(false);
         return;
       }
@@ -287,6 +306,19 @@ export default function Workspace() {
       const saved = Number(resp.headers.get("X-Orbit-Saved") || 0) || 0;
       patch({ mock, modelLabel, routerReason, savedTokens: saved });
       if (saved > 0) bumpSaved(saved);
+
+      // Update the daily-usage meter from the response headers (no extra fetch).
+      const uUsed = resp.headers.get("X-Orbit-Used");
+      const uLimit = resp.headers.get("X-Orbit-Limit");
+      const uRem = resp.headers.get("X-Orbit-Remaining");
+      const uPlan = resp.headers.get("X-Orbit-Plan");
+      if (uUsed && uLimit && uRem) {
+        setPlan((p) =>
+          p
+            ? { ...p, used: Number(uUsed), limit: Number(uLimit), remaining: Number(uRem), plan: uPlan || p.plan }
+            : p,
+        );
+      }
 
       const reader = resp.body?.getReader();
       const decoder = new TextDecoder();
@@ -471,6 +503,21 @@ export default function Workspace() {
 
           <div className="flex-1" />
 
+          {/* Daily usage meter — click to see plans. Hidden in sample mode. */}
+          {plan && status?.modelConnected && (
+            <a
+              href="/pricing"
+              className={`mr-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
+                plan.remaining <= 3
+                  ? "border-clay-300 bg-clay-50 text-clay-700"
+                  : "border-line bg-paper text-ink-soft hover:bg-paper-sunk"
+              }`}
+              title={`${plan.used} of ${plan.limit} daily messages used · ${plan.planName} plan`}
+            >
+              {Math.max(0, plan.remaining)}/{plan.limit} left today
+            </a>
+          )}
+
           {/* Smart savings meter */}
           {savedTotal > 0 && (
             <span
@@ -505,21 +552,35 @@ export default function Workspace() {
                     {EFFORT_TIERS.map((t) => {
                       const Icon = EFFORT_ICON[t.id];
                       const on = t.id === effortObj.id;
+                      // Locked only when the plan is loaded AND this level isn't in it.
+                      const locked = !!plan && !plan.allowedEfforts.includes(t.id);
                       return (
                         <button
                           key={t.id}
-                          onClick={() => setActiveEffort(t.id)}
+                          onClick={() => {
+                            if (locked) {
+                              setEffortMenu(false);
+                              window.location.href = "/pricing";
+                            } else {
+                              setActiveEffort(t.id);
+                            }
+                          }}
                           className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-paper-sunk ${
                             on ? "bg-paper-sunk" : ""
                           }`}
                         >
                           <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-line bg-paper">
-                            <Icon className="h-4 w-4 text-clay-500" />
+                            <Icon className={`h-4 w-4 ${locked ? "text-ink-faint" : "text-clay-500"}`} />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5">
                               <span className="text-sm font-semibold text-ink">{t.name}</span>
                               {on && <Check className="h-4 w-4 text-sage-500" />}
+                              {locked && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-clay-300 bg-clay-50 px-1.5 py-0.5 text-[10px] font-semibold text-clay-700">
+                                  <Lock className="h-2.5 w-2.5" /> Pro
+                                </span>
+                              )}
                             </span>
                             <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{t.blurb}</span>
                           </span>
@@ -530,6 +591,14 @@ export default function Workspace() {
                   <p className="border-t border-line px-4 py-2.5 text-[11px] leading-snug text-ink-faint">
                     Higher effort = a stronger model and better answers, but more tokens.
                     Orbit auto-selects the best available model for each level.
+                    {plan?.plan === "free" && (
+                      <>
+                        {" "}
+                        <a href="/pricing" className="font-medium text-clay-600 hover:underline">
+                          Unlock Max with Pro →
+                        </a>
+                      </>
+                    )}
                   </p>
                 </div>
               </>

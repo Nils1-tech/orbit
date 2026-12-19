@@ -30,7 +30,7 @@ export default function Nav() {
         </Link>
 
         <div className="hidden items-center gap-1 md:flex">
-          {NAV.slice(0, 3).map((n) => (
+          {NAV.slice(0, 4).map((n) => (
             <Link key={n.href} href={n.href} className="btn-ghost">
               {n.label}
             </Link>

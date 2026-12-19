@@ -3,6 +3,7 @@
 
 export const NAV = [
   { label: "Product", href: "/product" },
+  { label: "Pricing", href: "/pricing" },
   { label: "Download", href: "/download" },
   { label: "News", href: "/news" },
   { label: "Open app", href: "/chat" },

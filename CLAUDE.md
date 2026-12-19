@@ -41,6 +41,22 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   `authConfigured()` gates everything; `/api/status` exposes it; `components/AuthButton.tsx`
   shows the sign-in/account UI ONLY when configured (self-contained, no SessionProvider).
   Enable by setting AUTH_SECRET + AUTH_GOOGLE_ID + AUTH_GOOGLE_SECRET on the server.
+- Freemium (plans + daily limits): `lib/plans.ts` is the SINGLE editable source — Free vs Pro,
+  price (₹, owner India-first), `dailyMessages`, `allowedEfforts`, `maxConversationMessages`.
+  `lib/account.ts` `resolveCaller()` returns {userId,email,plan}; plan = ORBIT_PRO_EMAILS override
+  → `subscriptions` table (Neon) → default free. `lib/quota.ts` counts daily messages: durable in
+  Neon (`usage_daily`) when signed in + DB set, else best-effort in-memory per user/IP (resets on
+  cold start). `/api/chat` enforces: effort gating (403 if the level isn't in the plan — e.g. Max =
+  Pro) + daily quota (429 when over); greetings/instant replies are FREE (not metered) and sample
+  mode (no provider key) is NOT metered. Quota returned via `X-Orbit-Plan/Used/Limit/Remaining`.
+  `/api/plan` (GET) powers the UI meter + Max lock. `/pricing` page shows Free vs Pro; Pro CTA =
+  waitlist (payments not wired — see below). Chat UI: "N/limit left today" chip (links to /pricing),
+  Max shows a "Pro" lock for free users → /pricing.
+  PAYMENTS NOT WIRED (owner: measure demand first). `/api/billing/webhook` is an inert STUB — the
+  ONLY place that should ever call `setUserPlan(userId,"pro")`, and only AFTER verifying a provider
+  (Razorpay India / Stripe) signature. Until then Pro is real only for ORBIT_PRO_EMAILS (owner
+  testing). Durable quotas + plans need `DATABASE_URL` (Neon) set on Vercel; else limits are the
+  in-memory soft caps.
 
 ## Conventions
 - Tailwind only; warm palette defined in `tailwind.config.ts` (clay/sage/sky + paper/ink).

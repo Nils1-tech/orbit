@@ -91,3 +91,78 @@ export async function deleteConversation(userId: string, id: string): Promise<vo
   const sql = client();
   await sql`DELETE FROM conversations WHERE id = ${id} AND user_id = ${userId}`;
 }
+
+/* ============================================================
+   Freemium: durable daily usage + subscription plan.
+
+   Both are OPTIONAL like the rest of this module — they only run when
+   DATABASE_URL is set AND the caller is signed in. Logged-out or no-DB callers
+   fall back to the in-memory per-day counter in lib/quota.ts.
+   ============================================================ */
+
+let _usageSchema: Promise<void> | null = null;
+export function ensureUsageSchema(): Promise<void> {
+  if (!_usageSchema) {
+    const sql = client();
+    _usageSchema = (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS usage_daily (
+        user_id text NOT NULL,
+        day date NOT NULL,
+        count integer NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, day)
+      )`;
+      await sql`CREATE TABLE IF NOT EXISTS subscriptions (
+        user_id text PRIMARY KEY,
+        plan text NOT NULL DEFAULT 'free',
+        status text NOT NULL DEFAULT 'active',
+        updated_at bigint NOT NULL DEFAULT 0
+      )`;
+    })().catch((e) => {
+      _usageSchema = null; // allow a later retry
+      throw e;
+    });
+  }
+  return _usageSchema;
+}
+
+/** Messages a user has sent on a given UTC day (YYYY-MM-DD). */
+export async function getUsageCount(userId: string, day: string): Promise<number> {
+  const sql = client();
+  const rows = (await sql`
+    SELECT count FROM usage_daily WHERE user_id = ${userId} AND day = ${day}
+  `) as Record<string, unknown>[];
+  return rows[0] ? Number(rows[0].count) || 0 : 0;
+}
+
+/** Atomically add one to the day's count and return the new value. */
+export async function incrUsage(userId: string, day: string): Promise<number> {
+  const sql = client();
+  const rows = (await sql`
+    INSERT INTO usage_daily (user_id, day, count) VALUES (${userId}, ${day}, 1)
+    ON CONFLICT (user_id, day) DO UPDATE SET count = usage_daily.count + 1
+    RETURNING count
+  `) as Record<string, unknown>[];
+  return rows[0] ? Number(rows[0].count) || 0 : 0;
+}
+
+/** The user's plan id ("free" | "pro"); defaults to "free" when no active row. */
+export async function getUserPlan(userId: string): Promise<string> {
+  const sql = client();
+  const rows = (await sql`
+    SELECT plan, status FROM subscriptions WHERE user_id = ${userId}
+  `) as Record<string, unknown>[];
+  if (rows[0] && String(rows[0].status) === "active") return String(rows[0].plan || "free");
+  return "free";
+}
+
+/** Set/clear a user's plan. Call this from the billing webhook once payments
+    are wired (and ONLY after verifying the provider's signature). */
+export async function setUserPlan(userId: string, plan: string, status = "active"): Promise<void> {
+  const sql = client();
+  await sql`
+    INSERT INTO subscriptions (user_id, plan, status, updated_at)
+    VALUES (${userId}, ${plan}, ${status}, ${Date.now()})
+    ON CONFLICT (user_id) DO UPDATE SET
+      plan = EXCLUDED.plan, status = EXCLUDED.status, updated_at = EXCLUDED.updated_at
+  `;
+}
