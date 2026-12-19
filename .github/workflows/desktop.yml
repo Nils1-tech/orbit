@@ -30,12 +30,14 @@ jobs:
         run: npm install
 
       - name: Build installer
-        run: npm run dist
+        # --publish never: we download the installers from this run's Artifacts,
+        # we do NOT publish to GitHub Releases. Without this (and with GH_TOKEN set)
+        # electron-builder tries to publish and fails for a missing "repository".
+        run: npm run dist -- --publish never
         env:
           # Unsigned builds (no paid signing certificate yet). The OS may warn on
           # first launch until a certificate is added later.
           CSC_IDENTITY_AUTO_DISCOVERY: false
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

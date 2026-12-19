@@ -4,6 +4,7 @@
   "private": true,
   "description": "Orbit — desktop app (native window around the Orbit workspace)",
   "author": "Orbit",
+  "repository": "https://github.com/Nils1-tech/orbit",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
