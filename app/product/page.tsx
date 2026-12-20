@@ -13,6 +13,7 @@ import {
   Gauge,
   Brain,
   Rocket,
+  Code2,
 } from "lucide-react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
@@ -35,12 +36,13 @@ const EFFORT_ICON: Record<EffortId, typeof Zap> = {
 
 const MODE_CARDS = [
   { icon: PencilLine, name: "Everyday", color: "text-clay-500", ring: "bg-clay-50", pts: ["Draft & revise writing", "Summarize what you paste", "Brainstorm & plan"] },
-  { icon: Search, name: "Research", color: "text-sky-500", ring: "bg-sky-100", pts: ["Structured answers", "Grounded follow-ups", "Real sources (coming soon)"] },
+  { icon: Search, name: "Research", color: "text-sky-500", ring: "bg-sky-100", pts: ["Structured answers", "Grounded follow-ups", "Real, clickable sources"] },
   { icon: GraduationCap, name: "Study", color: "text-sage-500", ring: "bg-sage-100", pts: ["Explain simply", "Flashcards & quizzes", "Revision plans"] },
+  { icon: Code2, name: "Code", color: "text-ink", ring: "bg-paper-sunk", pts: ["Write & explain code", "Find & fix bugs", "Copy-ready code blocks"] },
 ];
 
 const CAPS = [
-  { icon: MessagesSquare, title: "Guided modes", desc: "Everyday, Research, and Study — each tuned for the task, all in one chat." },
+  { icon: MessagesSquare, title: "Guided modes", desc: "Everyday, Research, Study, and Code — each tuned for the task, all in one chat." },
   { icon: Gauge, title: "Effort dial", desc: "Pick Quick, Balanced, Smart or Max — Orbit auto-selects the best model for the job. No model names to learn." },
   { icon: History, title: "Saved history", desc: "Conversations are kept so you can pick up where you left off, and delete anytime." },
   { icon: ShieldCheck, title: "Private by design", desc: "Keys stay server-side; prompts go only to the model you choose." },

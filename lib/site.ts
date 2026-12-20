@@ -72,15 +72,16 @@ export const PRODUCTS: Product[] = [
     status: "Live",
     tagline: "Your multi-model AI workspace.",
     blurb:
-      "One private window to research, learn, write, and plan — with guided modes and the right AI model for each task.",
+      "One private window to chat, research with real sources, write code, learn, and plan — four guided modes and the right AI model for each task.",
     emoji: "🛰️",
   },
   {
     slug: "orbit-research",
     name: "Orbit Research",
-    status: "Coming soon",
+    status: "Live",
     tagline: "Answers grounded in real sources.",
-    blurb: "Web research with retrieved citations you can click and verify. No fabricated sources.",
+    blurb:
+      "Research mode answers from live web results with clickable citations you can verify — never fabricated sources.",
     emoji: "🔭",
   },
   {
@@ -115,9 +116,9 @@ export const NEWS: NewsItem[] = [
   },
   {
     id: "modes",
-    title: "Guided modes: Everyday, Research, Study",
+    title: "Guided modes: Everyday, Research, Study, Code",
     excerpt:
-      "Pick a mode and Orbit tunes itself for the job — drafting, researching, or learning — without any setup.",
+      "Pick a mode and Orbit tunes itself for the job — drafting, researching, learning, or coding — without any setup.",
     tag: "Feature",
     date: "Dec 2026",
     gradient: "from-sky-300 via-sky-500 to-sky-700",
@@ -132,13 +133,22 @@ export const NEWS: NewsItem[] = [
     gradient: "from-sage-300 via-sage-500 to-sage-700",
   },
   {
-    id: "research-soon",
-    title: "Real web research is coming",
+    id: "research-live",
+    title: "Real web research is live",
     excerpt:
-      "Next up: answers backed by retrieved sources with clickable citations — honest about what's known and what isn't.",
-    tag: "Roadmap",
-    date: "Coming soon",
+      "Research mode now answers from live web results with clickable citations — honest about what's known and what isn't, and never a fabricated source.",
+    tag: "Feature",
+    date: "Dec 2026",
     gradient: "from-clay-200 via-sky-300 to-sage-500",
+  },
+  {
+    id: "code-live",
+    title: "Orbit Code: your coding sidekick",
+    excerpt:
+      "A new Code mode writes, explains, fixes, and reviews code — with clean, copy-ready code blocks. Free to use.",
+    tag: "Feature",
+    date: "Dec 2026",
+    gradient: "from-clay-300 via-clay-500 to-sky-700",
   },
   {
     id: "teams-soon",
