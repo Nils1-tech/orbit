@@ -288,6 +288,16 @@ export const EFFORT_TIERS: EffortTier[] = [
   },
 ];
 
+/* Coding-strong FREE routes, tried FIRST in Code mode, then the effort tier's routes
+   as a safety net. All free; unknown ids fall through harmlessly (gateway exhausts
+   every route), so even if one drifts a code answer still comes back. */
+export const CODE_ROUTES: Route[] = [
+  { provider: "nvidia", model: "qwen/qwen2.5-coder-32b-instruct" },
+  { provider: "nvidia", model: "deepseek-ai/deepseek-v3" },
+  { provider: "groq", model: "qwen/qwen3-32b" },
+  { provider: "groq", model: "llama-3.3-70b-versatile" },
+];
+
 export const DEFAULT_EFFORT: EffortId = "balanced";
 
 export function getEffort(id: string | undefined): EffortTier {

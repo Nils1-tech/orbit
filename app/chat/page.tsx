@@ -25,6 +25,7 @@ import {
   Maximize2,
   Wand2,
   RefreshCw,
+  Code2,
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import AuthButton from "@/components/AuthButton";
@@ -41,6 +42,7 @@ const MODE_ICON: Record<ModeId, React.ComponentType<{ className?: string }>> = {
   everyday: PencilLine,
   research: Search,
   study: GraduationCap,
+  code: Code2,
 };
 
 // Each effort level gets its own icon. The model behind it is never shown.
@@ -73,6 +75,12 @@ const ACCENT: Record<
     dot: "text-sage-500",
     ring: "focus:ring-sage-100",
     soft: "bg-sage-100 text-sage-700 border-sage-300/40",
+  },
+  code: {
+    active: "bg-ink text-white",
+    dot: "text-ink",
+    ring: "focus:ring-ink/10",
+    soft: "bg-paper-sunk text-ink border-line",
   },
 };
 
@@ -837,6 +845,84 @@ function EmptyState({
   );
 }
 
+/* Split assistant text into prose + fenced ``` code ``` blocks.
+   Handles an unclosed trailing fence too, so code renders nicely mid-stream. */
+type Seg = { type: "code" | "text"; content: string; lang?: string };
+function parseSegments(text: string): Seg[] {
+  const out: Seg[] = [];
+  const re = /```([^\n`]*)\n?([\s\S]*?)```/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push({ type: "text", content: text.slice(last, m.index) });
+    out.push({ type: "code", lang: (m[1] || "").trim(), content: m[2].replace(/\n$/, "") });
+    last = re.lastIndex;
+  }
+  const tail = text.slice(last);
+  const open = tail.indexOf("```");
+  if (open >= 0) {
+    if (open > 0) out.push({ type: "text", content: tail.slice(0, open) });
+    const after = tail.slice(open + 3);
+    const nl = after.indexOf("\n");
+    out.push({
+      type: "code",
+      lang: (nl >= 0 ? after.slice(0, nl) : after).trim(),
+      content: nl >= 0 ? after.slice(nl + 1) : "",
+    });
+  } else if (tail) {
+    out.push({ type: "text", content: tail });
+  }
+  return out;
+}
+
+function CodeBlock({ code, lang }: { code: string; lang?: string }) {
+  const [copied, setCopied] = useState(false);
+  function copy() {
+    navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    });
+  }
+  return (
+    <div className="my-2 overflow-hidden rounded-xl border border-line bg-ink">
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-paper/60">
+          {lang || "code"}
+        </span>
+        <button
+          onClick={copy}
+          className="inline-flex items-center gap-1 text-[11px] text-paper/70 hover:text-white"
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="overflow-x-auto px-3.5 py-3 text-[13px] leading-relaxed text-paper">
+        <code className="font-mono">{code}</code>
+      </pre>
+    </div>
+  );
+}
+
+/* Renders assistant content: prose as-is, code in styled copy-able blocks. */
+function MessageContent({ text }: { text: string }) {
+  const segs = parseSegments(text);
+  return (
+    <div className="text-sm leading-relaxed text-ink">
+      {segs.map((s, i) => {
+        if (s.type === "code") return <CodeBlock key={i} code={s.content} lang={s.lang} />;
+        const clean = s.content.replace(/^\n+/, "").replace(/\n+$/, "");
+        if (!clean) return null;
+        return (
+          <span key={i} className="whitespace-pre-wrap">
+            {clean}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void; onExpand: () => void }) {
   const [copied, setCopied] = useState(false);
   const isUser = msg.role === "user";
@@ -882,7 +968,7 @@ function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void;
             </button>
           </div>
         ) : (
-          <div className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{msg.content}</div>
+          <MessageContent text={msg.content} />
         )}
 
         {!msg.error && !!msg.citations?.length && (

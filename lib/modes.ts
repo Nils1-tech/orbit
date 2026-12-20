@@ -7,7 +7,7 @@ export type Mode = {
   /** Server-side system instruction that tunes the model for this mode. */
   system: string;
   /** Accent used in the UI (maps to Tailwind color families). */
-  accent: "clay" | "sky" | "sage";
+  accent: "clay" | "sky" | "sage" | "ink";
   /** Starter prompt cards shown on an empty conversation. */
   starters: string[];
   /** Whether this mode performs web search before answering. */
@@ -96,9 +96,31 @@ export const MODES: Record<ModeId, Mode> = {
       "Plan a 1-week revision schedule for my biology exam.",
     ],
   },
+  code: {
+    id: "code",
+    name: "Code",
+    tagline: "Write, explain, fix and review code.",
+    accent: "ink",
+    usesSearch: false,
+    system: build(
+      `Right now you're in Code mode — an expert pair programmer. Write correct, complete, idiomatic ` +
+        `code and explain it briefly. ALWAYS put code in fenced Markdown blocks with a language tag ` +
+        `(e.g. \`\`\`python … \`\`\`) so it renders and copies cleanly; keep prose outside the blocks. ` +
+        `Prefer a working, runnable solution over a fragment, and note key assumptions, edge cases, ` +
+        `or bugs you spot. When reviewing or fixing code, show the corrected version and say what changed ` +
+        `and why. If the language or framework is genuinely unclear, ask one short question first. ` +
+        `Lead with the solution; keep explanation tight unless the user asks for depth.`,
+    ),
+    starters: [
+      "Write a Python function to deduplicate a list, keeping order.",
+      "Explain what this code does, then suggest improvements: (paste it)",
+      "Find and fix the bug in this function: (paste it)",
+      "Write a React hook that debounces a value.",
+    ],
+  },
 };
 
-export const MODE_LIST: Mode[] = [MODES.everyday, MODES.research, MODES.study];
+export const MODE_LIST: Mode[] = [MODES.everyday, MODES.research, MODES.study, MODES.code];
 
 export function getMode(id: ModeId): Mode {
   return MODES[id] ?? MODES.everyday;

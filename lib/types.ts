@@ -22,7 +22,7 @@ export type Message = {
   createdAt: number;
 };
 
-export type ModeId = "everyday" | "research" | "study";
+export type ModeId = "everyday" | "research" | "study" | "code";
 
 export type Conversation = {
   id: string;

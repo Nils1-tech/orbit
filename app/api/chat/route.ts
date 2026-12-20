@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { getMode } from "@/lib/modes";
-import { getEffort, DEFAULT_EFFORT } from "@/lib/models";
+import { getEffort, DEFAULT_EFFORT, CODE_ROUTES } from "@/lib/models";
 import { openChatStream, streamMock, anyProviderConfigured, type ChatMsg } from "@/lib/gateway";
 import { instantReply } from "@/lib/router";
 import { trimHistory, STYLE_VERBOSE, type WireMsg } from "@/lib/context";
@@ -164,7 +164,9 @@ export async function POST(req: NextRequest) {
 
   // --- Orbit picks the strongest AVAILABLE model for this effort level ---
   // (gateway falls through missing keys / stale ids / rate limits to the next route).
-  let opened = await openChatStream(tier.routes, chatMessages);
+  // Code mode leads with coding-strong models, then the effort tier as a safety net.
+  const routes = mode.id === "code" ? [...CODE_ROUTES, ...tier.routes] : tier.routes;
+  let opened = await openChatStream(routes, chatMessages);
 
   // If a GROUNDED (research) prompt couldn't be answered by any route, the extra
   // web-results block may have pushed a free model over its limit — retry once with
@@ -174,7 +176,7 @@ export async function POST(req: NextRequest) {
       { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") },
       ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
-    const retry = await openChatStream(tier.routes, plain);
+    const retry = await openChatStream(routes, plain);
     if (retry.kind === "stream") opened = retry;
   }
 
