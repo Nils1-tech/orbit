@@ -7,7 +7,7 @@ import LiveFeed from "@/components/site/LiveFeed";
 import { getAllPosts } from "@/lib/posts";
 
 export const metadata: Metadata = {
-  title: "AI News — Orbit",
+  title: "AI News",
   description: "Orbit's take on AI plus live headlines from across the AI world.",
 };
 

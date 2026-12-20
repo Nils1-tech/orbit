@@ -1,6 +1,16 @@
 /* Shared content for the marketing site (landing, product, news).
    Edit here to add products or news items. */
 
+/* Canonical site origin for SEO (metadata, sitemap, OG). Set NEXT_PUBLIC_SITE_URL
+   on Vercel to your custom domain when you have one; falls back to the Vercel URL. */
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://orbit-eight-virid.vercel.app"
+).replace(/\/+$/, "");
+export const SITE_NAME = "Orbit";
+export const SITE_TAGLINE = "Your friendly, free AI workspace";
+export const SITE_DESCRIPTION =
+  "Orbit is a free AI workspace for students and professionals — chat with multiple AI models, research with real web sources, write and understand code, and learn hard topics. No sign-in needed to start.";
+
 export const NAV = [
   { label: "Product", href: "/product" },
   { label: "Pricing", href: "/pricing" },

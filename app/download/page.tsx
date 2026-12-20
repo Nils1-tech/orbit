@@ -6,7 +6,7 @@ import { OrbitMark } from "@/components/Logo";
 import { DOWNLOADS, RELEASES_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Download Orbit — desktop app",
+  title: "Download",
   description:
     "Get the Orbit desktop app for Windows, macOS, and Linux. A native window around your Orbit workspace, with a global hotkey.",
 };

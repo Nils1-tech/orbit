@@ -8,7 +8,7 @@ import { PLAN_LIST } from "@/lib/plans";
 import ProWaitlist from "./ProWaitlist";
 
 export const metadata: Metadata = {
-  title: "Pricing — Orbit",
+  title: "Pricing",
   description:
     "Start free with Orbit: all free models, guided modes, and the token-saver that keeps you cheap. Upgrade to Pro for Max effort and higher daily limits.",
 };

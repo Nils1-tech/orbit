@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
+    "@vercel/analytics": "^1.6.1",
     "eslint-config-next": "^15.5.31",
     "fast-xml-parser": "^4.5.7",
     "gray-matter": "^4.0.3",

@@ -21,7 +21,7 @@ import { EFFORT_TIERS, type EffortId } from "@/lib/models";
 import { PRODUCTS } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Product — Orbit Bot",
+  title: "Product",
   description:
     "Orbit Bot: a friendly AI workspace with guided modes, a simple effort dial that picks the right model for you, saved history, and privacy by design.",
 };

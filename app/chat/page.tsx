@@ -806,6 +806,11 @@ function EmptyState({
         </span>{" "}
         — {m.tagline}
       </p>
+      {connected && (
+        <p className="mx-auto mt-2 text-xs text-ink-faint">
+          Free to use · no sign-in needed · your chats stay on this device
+        </p>
+      )}
       {!connected && (
         <p className="mx-auto mt-3 max-w-md text-xs text-ink-faint">
           Note: no model is connected, so replies are clearly-labeled samples until a provider key is added.
