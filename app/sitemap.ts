@@ -4,7 +4,17 @@ import { SITE_URL } from "@/lib/site";
 /* Public pages for search engines. Add a path here when you add a new page. */
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const paths = ["", "/product", "/image", "/pricing", "/download", "/news", "/chat"];
+  const paths = [
+    "",
+    "/product",
+    "/image",
+    "/pricing",
+    "/download",
+    "/news",
+    "/chat",
+    "/terms",
+    "/privacy",
+  ];
   return paths.map((p) => ({
     url: `${SITE_URL}${p}`,
     lastModified: now,

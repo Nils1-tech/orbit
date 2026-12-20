@@ -11,6 +11,12 @@ export const SITE_TAGLINE = "Your friendly, free AI workspace";
 export const SITE_DESCRIPTION =
   "Orbit is a free AI workspace for students and professionals — chat with multiple AI models, research with real web sources, write and understand code, and learn hard topics. No sign-in needed to start.";
 
+/* Public contact for legal pages. Set NEXT_PUBLIC_CONTACT_EMAIL on Vercel to a
+   dedicated address (e.g. support@yourdomain) — keep personal email off public pages. */
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
+export const LEGAL_ENTITY = "Orbit";
+export const LEGAL_UPDATED = "20 December 2026";
+
 export const NAV = [
   { label: "Product", href: "/product" },
   { label: "Images", href: "/image" },

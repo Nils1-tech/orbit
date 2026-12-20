@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OrbitWordmark } from "@/components/Logo";
+import { CONTACT_EMAIL } from "@/lib/site";
 
 export default function Footer() {
   return (
@@ -17,7 +18,8 @@ export default function Footer() {
               <p className="mb-2 font-medium text-ink">Product</p>
               <ul className="space-y-1.5 text-ink-soft">
                 <li><Link href="/product" className="hover:text-clay-600">Overview</Link></li>
-                <li><Link href="/chat" className="hover:text-clay-600">Open Orbit</Link></li>
+                <li><Link href="/image" className="hover:text-clay-600">Images</Link></li>
+                <li><Link href="/pricing" className="hover:text-clay-600">Pricing</Link></li>
                 <li><Link href="/news" className="hover:text-clay-600">News</Link></li>
               </ul>
             </div>
@@ -27,14 +29,21 @@ export default function Footer() {
                 <li><Link href="/chat" className="hover:text-clay-600">Everyday</Link></li>
                 <li><Link href="/chat" className="hover:text-clay-600">Research</Link></li>
                 <li><Link href="/chat" className="hover:text-clay-600">Study</Link></li>
+                <li><Link href="/chat" className="hover:text-clay-600">Code</Link></li>
               </ul>
             </div>
             <div>
               <p className="mb-2 font-medium text-ink">About</p>
               <ul className="space-y-1.5 text-ink-soft">
-                <li><span className="text-ink-faint">Privacy (soon)</span></li>
-                <li><span className="text-ink-faint">Terms (soon)</span></li>
-                <li><span className="text-ink-faint">Support (soon)</span></li>
+                <li><Link href="/privacy" className="hover:text-clay-600">Privacy</Link></li>
+                <li><Link href="/terms" className="hover:text-clay-600">Terms</Link></li>
+                <li>
+                  {CONTACT_EMAIL ? (
+                    <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-clay-600">Support</a>
+                  ) : (
+                    <span className="text-ink-faint">Support (soon)</span>
+                  )}
+                </li>
               </ul>
             </div>
           </div>
