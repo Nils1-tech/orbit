@@ -127,7 +127,9 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in
     localStorage (`orbit.savedTokens.v1`).
   - `lib/skills.ts` — one-tap task presets (Study/Work/Everyday) shown as chips in the empty state.
-- Waitlist endpoint logs signups (Vercel logs) but does NOT durably store emails yet — needs Neon/form svc.
+- Waitlist endpoint (`/api/waitlist`) durably stores signups in Neon (`waitlist` table, upsert on email)
+  when DATABASE_URL is set; falls back to a best-effort in-memory count + server log otherwise. GET returns
+  the total count. Payments deliberately NOT wired (owner: measure demand via waitlist first).
 - Optional Google login shipped (NextAuth v5, JWT) and VERIFIED live on Vercel by the owner.
 - Cross-device history sync shipped (`lib/db.ts` + `/api/conversations` + `lib/sync.ts`): on login,
   Orbit pulls the user's cloud conversations, merges with local (newest `updatedAt` wins), and

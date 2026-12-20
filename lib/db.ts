@@ -166,3 +166,50 @@ export async function setUserPlan(userId: string, plan: string, status = "active
       plan = EXCLUDED.plan, status = EXCLUDED.status, updated_at = EXCLUDED.updated_at
   `;
 }
+
+/* ============================================================
+   Waitlist: durable interest capture (so demand is actually measurable).
+   Optional like the rest — only runs when DATABASE_URL is set; otherwise the
+   route falls back to a best-effort in-memory count.
+   ============================================================ */
+
+let _waitlistSchema: Promise<void> | null = null;
+export function ensureWaitlistSchema(): Promise<void> {
+  if (!_waitlistSchema) {
+    const sql = client();
+    _waitlistSchema = (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS waitlist (
+        email text PRIMARY KEY,
+        model text NOT NULL DEFAULT 'any',
+        note text NOT NULL DEFAULT '',
+        created_at bigint NOT NULL DEFAULT 0,
+        updated_at bigint NOT NULL DEFAULT 0
+      )`;
+    })().catch((e) => {
+      _waitlistSchema = null; // allow a later retry
+      throw e;
+    });
+  }
+  return _waitlistSchema;
+}
+
+/** Record interest; upserts on email (keeps first created_at). Returns total signups. */
+export async function addWaitlist(email: string, model: string, note: string): Promise<number> {
+  const sql = client();
+  const now = Date.now();
+  await sql`
+    INSERT INTO waitlist (email, model, note, created_at, updated_at)
+    VALUES (${email}, ${model}, ${note}, ${now}, ${now})
+    ON CONFLICT (email) DO UPDATE SET
+      model = EXCLUDED.model, note = EXCLUDED.note, updated_at = EXCLUDED.updated_at
+  `;
+  const rows = (await sql`SELECT count(*)::int AS n FROM waitlist`) as Record<string, unknown>[];
+  return rows[0] ? Number(rows[0].n) || 0 : 0;
+}
+
+/** Total number of unique waitlist signups. */
+export async function waitlistCount(): Promise<number> {
+  const sql = client();
+  const rows = (await sql`SELECT count(*)::int AS n FROM waitlist`) as Record<string, unknown>[];
+  return rows[0] ? Number(rows[0].n) || 0 : 0;
+}
