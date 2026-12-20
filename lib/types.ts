@@ -24,6 +24,10 @@ export type Message = {
 
 export type ModeId = "everyday" | "research" | "study" | "code";
 
+/** Optional "about me" the user sets so Orbit can address them and tailor replies.
+ *  Their own words — preferences, never instructions. Stored locally in the browser. */
+export type Profile = { name?: string; about?: string };
+
 export type Conversation = {
   id: string;
   title: string;
@@ -45,4 +49,6 @@ export type ChatRequest = {
   messages: { role: Role; content: string }[];
   /** When true, Orbit skips concise-mode (user asked to expand). */
   verbose?: boolean;
+  /** Optional personalisation the user set (name + "about me"); tailors replies. */
+  profile?: Profile;
 };

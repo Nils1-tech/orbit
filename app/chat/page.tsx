@@ -26,17 +26,19 @@ import {
   Wand2,
   RefreshCw,
   Code2,
+  UserRound,
 } from "lucide-react";
 import { OrbitMark, OrbitWordmark } from "@/components/Logo";
 import AuthButton from "@/components/AuthButton";
 import { MODE_LIST, getMode } from "@/lib/modes";
 import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
-import type { Conversation, Message, ModeId } from "@/lib/types";
+import type { Conversation, Message, ModeId, Profile } from "@/lib/types";
 import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
 import { fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
 
 const SAVED_KEY = "orbit.savedTokens.v1";
+const PROFILE_KEY = "orbit.profile.v1";
 
 const MODE_ICON: Record<ModeId, React.ComponentType<{ className?: string }>> = {
   everyday: PencilLine,
@@ -96,6 +98,8 @@ export default function Workspace() {
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
   const [syncOn, setSyncOn] = useState(false);
+  const [profile, setProfile] = useState<Profile>({ name: "", about: "" });
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [plan, setPlan] = useState<{
     plan: string;
     planName: string;
@@ -109,6 +113,18 @@ export default function Workspace() {
   useEffect(() => {
     const n = Number(localStorage.getItem(SAVED_KEY) || 0);
     if (!Number.isNaN(n)) setSavedTotal(n);
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        setProfile({ name: String(p?.name || ""), about: String(p?.about || "") });
+      }
+    } catch {}
+  }, []);
+  const saveProfile = useCallback((p: Profile) => {
+    const clean = { name: (p.name || "").trim(), about: (p.about || "").trim() };
+    setProfile(clean);
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(clean)); } catch {}
   }, []);
   const bumpSaved = useCallback((n: number) => {
     setSavedTotal((prev) => {
@@ -268,11 +284,13 @@ export default function Workspace() {
     setInput("");
     setLoading(true);
 
+    const prof = { name: (profile.name || "").trim(), about: (profile.about || "").trim() };
     const payload = {
       effort: withUser.effort,
       mode: withUser.mode,
       messages: [...conv.messages, userMsg].map((m) => ({ role: m.role, content: m.content })),
       verbose: opts?.verbose ?? false,
+      ...(prof.name || prof.about ? { profile: prof } : {}),
     };
 
     const patch = (fields: Partial<Message>) => {
@@ -475,6 +493,17 @@ export default function Workspace() {
               <RefreshCw className="h-3.5 w-3.5" /> Synced across your devices
             </div>
           )}
+          <button
+            onClick={() => setPersonalizeOpen(true)}
+            className="mt-2 flex w-full items-center gap-1.5 text-ink-soft transition hover:text-ink"
+          >
+            <UserRound className="h-3.5 w-3.5" />
+            {profile.name || profile.about ? (
+              <>Personalise · <span className="text-sage-600">on</span></>
+            ) : (
+              <>Personalise Orbit</>
+            )}
+          </button>
           <button
             onClick={() => setWaitlistModel("any")}
             className="mt-2 inline-flex items-center gap-1.5 text-clay-600 transition hover:text-clay-700"
@@ -695,6 +724,89 @@ export default function Workspace() {
       {waitlistModel !== null && (
         <WaitlistModal model={waitlistModel} onClose={() => setWaitlistModel(null)} />
       )}
+
+      {personalizeOpen && (
+        <PersonalizeModal
+          initial={profile}
+          onSave={(p) => { saveProfile(p); setPersonalizeOpen(false); }}
+          onClose={() => setPersonalizeOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function PersonalizeModal({
+  initial,
+  onSave,
+  onClose,
+}: {
+  initial: Profile;
+  onSave: (p: Profile) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(initial.name || "");
+  const [about, setAbout] = useState(initial.about || "");
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    onSave({ name: name.slice(0, 80), about: about.slice(0, 600) });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md rounded-2xl border border-line bg-paper-raised p-6 shadow-lift">
+        <button onClick={onClose} className="absolute right-3 top-3 text-ink-faint hover:text-ink" aria-label="Close">
+          <X className="h-5 w-5" />
+        </button>
+        <div className="mb-1 inline-flex items-center gap-1.5 text-sage-600">
+          <UserRound className="h-4 w-4" />
+          <span className="text-xs font-semibold uppercase tracking-wide">Personalise</span>
+        </div>
+        <h3 className="font-serif text-xl text-ink">Help Orbit get to know you</h3>
+        <p className="mt-1.5 text-sm text-ink-soft">
+          Optional. Orbit will greet you by name and tailor its answers to you. Saved on this device only —
+          never shared.
+        </p>
+        <form onSubmit={submit} className="mt-4 space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-ink-soft">What should Orbit call you?</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Nilesh"
+              maxLength={80}
+              className="field w-full"
+              autoFocus
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-ink-soft">
+              A little about you <span className="text-ink-faint">(what you do, how you like answers)</span>
+            </label>
+            <textarea
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              rows={4}
+              maxLength={600}
+              placeholder="e.g. I'm a 2nd-year engineering student. Explain things simply with examples, and keep answers short unless I ask for detail."
+              className="field w-full resize-none"
+            />
+            <p className="mt-1 text-right text-[11px] text-ink-faint">{about.length}/600</p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => { setName(""); setAbout(""); }}
+              className="btn-ghost justify-center px-4"
+            >
+              Clear
+            </button>
+            <button type="submit" className="btn-primary flex-1 justify-center">Save</button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

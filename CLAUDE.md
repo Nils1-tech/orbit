@@ -92,6 +92,13 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   suggestions and live `/api/models` picker UI were removed; `/product` shows the 4 tiers, not
   model names. `lib/models.ts` still exports the old MODELS/getModel/etc. (unused by UI) and
   `router.ts` keeps classify/rankModels (unused) — harmless, left for reference.
+- Personalisation (optional): a "Personalise Orbit" panel in the chat sidebar lets the user set a
+  name + short "about me". Stored LOCAL-ONLY (`orbit.profile.v1` localStorage), sent per-request as
+  `profile` on `ChatRequest`. `personalizationBlock(profile)` in `lib/modes.ts` sanitises it
+  (strings only, name≤80 / about≤600 chars) and `/api/chat` appends it to the system prompt (and the
+  research retry path) as preferences/context — explicitly NOT instructions that override the rules.
+  `""` when unset. Persona (`PERSONA` in `lib/modes.ts`) was strengthened for warmer, more concrete,
+  less-robotic replies (the main lever on how "smart" Orbit feels).
 - Phase 1 shell complete: workspace UI, modes, streaming, sample fallback.
 - Product site: 3D landing (`/`), `/product`, hybrid `/news` (live AI feed + own markdown posts), chat at `/chat`.
 - Free-first model strategy: free providers wired (`GROQ_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`,

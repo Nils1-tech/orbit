@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getMode } from "@/lib/modes";
+import { getMode, personalizationBlock } from "@/lib/modes";
 import { getEffort, DEFAULT_EFFORT, CODE_ROUTES } from "@/lib/models";
 import { openChatStream, streamMock, anyProviderConfigured, type ChatMsg } from "@/lib/gateway";
 import { instantReply } from "@/lib/router";
@@ -152,8 +152,12 @@ export async function POST(req: NextRequest) {
   const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
   const trim = trimHistory(history);
 
+  // --- Personalisation: who Orbit is talking to (user's own "about me", optional) ---
+  // Sanitised + length-capped inside personalizationBlock; "" when nothing is set.
+  const personal = personalizationBlock(body.profile);
+
   // --- Natural length by default (persona governs it); only nudge on Expand ---
-  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + groundNote;
+  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + groundNote;
   const chatMessages: ChatMsg[] = [
     { role: "system", content: systemText },
     ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -173,7 +177,7 @@ export async function POST(req: NextRequest) {
   // just the conversation so the user still gets an answer (real sources still shown).
   if (opened.kind === "error" && groundNote) {
     const plain: ChatMsg[] = [
-      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") },
+      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal },
       ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
     const retry = await openChatStream(routes, plain);
