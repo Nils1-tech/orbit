@@ -304,7 +304,15 @@ export default function Workspace() {
       const modelLabel = dec(resp.headers.get("X-Orbit-Model"));
       const routerReason = dec(resp.headers.get("X-Orbit-Reason")) || undefined;
       const saved = Number(resp.headers.get("X-Orbit-Saved") || 0) || 0;
-      patch({ mock, modelLabel, routerReason, savedTokens: saved });
+      let citations: { title: string; url: string }[] | undefined;
+      const citeRaw = dec(resp.headers.get("X-Orbit-Citations"));
+      if (citeRaw) {
+        try {
+          const parsed = JSON.parse(citeRaw);
+          if (Array.isArray(parsed) && parsed.length) citations = parsed;
+        } catch {}
+      }
+      patch({ mock, modelLabel, routerReason, savedTokens: saved, citations });
       if (saved > 0) bumpSaved(saved);
 
       // Update the daily-usage meter from the response headers (no extra fetch).
@@ -616,8 +624,9 @@ export default function Workspace() {
               <div className={`mb-5 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${ACCENT.research.soft}`}>
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  Live web search isn&apos;t connected yet, so Research answers use the model&apos;s own
-                  knowledge and won&apos;t include sources. Real retrieved citations arrive in a later phase.
+                  Live web search isn&apos;t connected on this server yet, so Research answers use the
+                  model&apos;s own knowledge and won&apos;t include sources. Add a search key
+                  (ORBIT_SEARCH_API_KEY) to turn on real retrieved citations.
                 </span>
               </div>
             )}
@@ -874,6 +883,30 @@ function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void;
           </div>
         ) : (
           <div className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{msg.content}</div>
+        )}
+
+        {!msg.error && !!msg.citations?.length && (
+          <div className="mt-3 rounded-xl border border-sky-300 bg-sky-100/50 p-3">
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+              Sources
+            </p>
+            <ol className="space-y-1">
+              {msg.citations.map((c, i) => (
+                <li key={i} className="flex gap-1.5 text-xs">
+                  <span className="shrink-0 text-ink-faint">[{i + 1}]</span>
+                  <a
+                    href={c.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="truncate text-sky-700 hover:underline"
+                    title={c.url}
+                  >
+                    {c.title || c.url}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
 
         {!msg.error && msg.content && (

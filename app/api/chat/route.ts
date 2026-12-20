@@ -8,7 +8,8 @@ import { messagesTokens } from "@/lib/tokens";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { effortAllowed } from "@/lib/plans";
-import type { ChatRequest } from "@/lib/types";
+import { searchConfigured, webSearch, toCitations, groundingBlock } from "@/lib/search";
+import type { ChatRequest, Citation } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,12 +132,25 @@ export async function POST(req: NextRequest) {
     quota = { used: q.used, limit: q.limit, remaining: q.remaining };
   }
 
+  // --- Research mode: ground the answer in real web results (honest citations) ---
+  // Only when a model will actually answer and a search key is configured; on any
+  // failure we fall back to a normal answer with no sources (never fabricated).
+  let citations: Citation[] = [];
+  let groundNote = "";
+  if (providerOn && mode.usesSearch && searchConfigured() && lastUser.trim()) {
+    const results = await webSearch(lastUser, 5);
+    if (results.length) {
+      citations = toCitations(results);
+      groundNote = "\n\n" + groundingBlock(lastUser, results);
+    }
+  }
+
   // --- Smart memory: trim history to a token budget before sending ---
   const history: WireMsg[] = messages.map((m) => ({ role: m.role, content: m.content }));
   const trim = trimHistory(history);
 
   // --- Natural length by default (persona governs it); only nudge on Expand ---
-  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "");
+  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + groundNote;
   const chatMessages: ChatMsg[] = [
     { role: "system", content: systemText },
     ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -194,6 +208,7 @@ export async function POST(req: NextRequest) {
       "X-Orbit-Used": String(quota.used),
       "X-Orbit-Limit": String(quota.limit),
       "X-Orbit-Remaining": String(quota.remaining),
+      "X-Orbit-Citations": h(JSON.stringify(citations)),
     },
   });
 }
