@@ -13,6 +13,7 @@ export const SITE_DESCRIPTION =
 
 export const NAV = [
   { label: "Product", href: "/product" },
+  { label: "Images", href: "/image" },
   { label: "Pricing", href: "/pricing" },
   { label: "Download", href: "/download" },
   { label: "News", href: "/news" },
