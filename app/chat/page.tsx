@@ -625,8 +625,8 @@ export default function Workspace() {
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   Live web search isn&apos;t connected on this server yet, so Research answers use the
-                  model&apos;s own knowledge and won&apos;t include sources. Add a search key
-                  (ORBIT_SEARCH_API_KEY) to turn on real retrieved citations.
+                  model&apos;s own knowledge and won&apos;t include sources. Add Google Custom Search
+                  (GOOGLE_SEARCH_API_KEY + GOOGLE_SEARCH_CX) or a Tavily key to turn on real citations.
                 </span>
               </div>
             )}
