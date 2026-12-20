@@ -87,11 +87,13 @@ export default function PricingPage() {
 
         {/* Honesty strip */}
         <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-line bg-paper-sunk/60 p-5 text-sm text-ink-soft">
-          <p className="font-medium text-ink">How limits work</p>
+          <p className="font-medium text-ink">How limits &amp; models work</p>
           <p className="mt-1.5">
             Your daily messages reset at midnight UTC. Greetings and quick &ldquo;hi&rdquo;s don&apos;t
-            count — Orbit answers those instantly without using a model. Payments aren&apos;t live yet,
-            so Pro is a waitlist for now; the Free plan works fully, today.
+            count — Orbit answers those instantly without using a model. Every Orbit model is free to
+            run; premium models (GPT / Claude) work with your own API key (BYOK), so you&apos;re never
+            billed for someone else&apos;s usage. Payments aren&apos;t live yet, so Pro is a waitlist
+            for now; the Free plan works fully, today.
           </p>
         </div>
       </main>

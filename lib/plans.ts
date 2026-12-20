@@ -60,15 +60,17 @@ export const PLANS: Record<PlanId, Plan> = {
     currency: CURRENCY,
     period: "/mo",
     tagline: "For daily drivers and power users who want the most out of Orbit.",
-    dailyMessages: 1000,
+    // 300/day bounds worst-case cost (a realistic heavy user does ~50-100/day)
+    // while staying generous. Raise only if the models stay free/cheap.
+    dailyMessages: 300,
     allowedEfforts: ["quick", "balanced", "smart", "max"],
     maxConversationMessages: 100,
     features: [
       "Everything in Free",
       "Max effort — Orbit's deepest reasoning",
-      "1,000 messages a day",
+      "300 messages a day",
       "Longer conversations (more context kept)",
-      "Premium models (GPT / Claude) when enabled",
+      "Premium models (GPT / Claude) with your own key (BYOK)",
       "Priority during busy times",
     ],
     highlight: true,
