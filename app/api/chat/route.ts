@@ -13,6 +13,9 @@ import type { ChatRequest, Citation } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Research mode runs a web search before the model, so give the function headroom
+// (Vercel clamps this to the plan's max; harmless where the limit is lower).
+export const maxDuration = 60;
 
 // Guardrails (architect: validate size, limit output, throttle abuse).
 // Absolute ceiling; the per-plan conversation cap (plans.ts) is enforced below.
@@ -138,7 +141,7 @@ export async function POST(req: NextRequest) {
   let citations: Citation[] = [];
   let groundNote = "";
   if (providerOn && mode.usesSearch && searchConfigured() && lastUser.trim()) {
-    const results = await webSearch(lastUser, 5);
+    const results = await webSearch(lastUser, 4);
     if (results.length) {
       citations = toCitations(results);
       groundNote = "\n\n" + groundingBlock(lastUser, results);
@@ -161,7 +164,24 @@ export async function POST(req: NextRequest) {
 
   // --- Orbit picks the strongest AVAILABLE model for this effort level ---
   // (gateway falls through missing keys / stale ids / rate limits to the next route).
-  const opened = await openChatStream(tier.routes, chatMessages);
+  let opened = await openChatStream(tier.routes, chatMessages);
+
+  // If a GROUNDED (research) prompt couldn't be answered by any route, the extra
+  // web-results block may have pushed a free model over its limit — retry once with
+  // just the conversation so the user still gets an answer (real sources still shown).
+  if (opened.kind === "error" && groundNote) {
+    const plain: ChatMsg[] = [
+      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") },
+      ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
+    ];
+    const retry = await openChatStream(tier.routes, plain);
+    if (retry.kind === "stream") opened = retry;
+  }
+
+  if (opened.kind === "error") {
+    // Surfaced for debugging (Vercel logs + X-Orbit-Error header); users see a clean message.
+    console.error("[orbit] model unreachable:", opened.message);
+  }
 
   let isMock = false;
   // The user-facing label NEVER names the underlying model — it's all "Orbit".
@@ -209,6 +229,7 @@ export async function POST(req: NextRequest) {
       "X-Orbit-Limit": String(quota.limit),
       "X-Orbit-Remaining": String(quota.remaining),
       "X-Orbit-Citations": h(JSON.stringify(citations)),
+      "X-Orbit-Error": h(opened.kind === "error" ? opened.message : ""),
     },
   });
 }

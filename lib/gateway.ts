@@ -138,17 +138,6 @@ const MAX_OUTPUT_TOKENS = Number(process.env.ORBIT_MAX_OUTPUT_TOKENS || 2048);
 // A touch of warmth so replies read naturally rather than flat/robotic.
 const TEMPERATURE = Number(process.env.ORBIT_TEMPERATURE || 0.7);
 
-/* Which HTTP failures mean "this model/route is unavailable — try the next one"
-   vs "stop, the key itself is bad". Model id drift (providers rename/retire ids),
-   404s and rate limits (429) should fall through to the next provider; auth errors
-   (401/403) should not, because every route for that provider will fail the same way. */
-function shouldFallThrough(status: number, detail: string): boolean {
-  if (status === 404 || status === 429) return true;
-  if (status === 400 && /model|not\s*found|does not exist|decommission|deprecat/i.test(detail))
-    return true;
-  return false;
-}
-
 async function openResponse(route: Route, messages: ChatMsg[]): Promise<Response> {
   const cfg = PROVIDERS[route.provider];
   const key = providerKey(route.provider);
@@ -170,6 +159,8 @@ async function openResponse(route: Route, messages: ChatMsg[]): Promise<Response
       max_tokens: MAX_OUTPUT_TOKENS,
       temperature: TEMPERATURE,
     }),
+    // A hung provider must not stall the whole request — time out and fall through.
+    signal: AbortSignal.timeout(25_000),
   });
 }
 
@@ -206,31 +197,31 @@ export type OpenResult =
 
 /* Try each configured route in order. The FIRST route whose request returns OK wins,
    and we know which one before any bytes stream — so the response label is accurate.
-   A stale model id (404 / "model not found") or a rate limit falls through to the next
-   route; an auth error stops. Returns "nokey" when no route's provider key is set. */
+   On ANY failure we try the next route: routes can span different providers (Groq →
+   Gemini → NVIDIA …), so a transient 5xx/overload, a rate limit, a stale model id, an
+   auth error on ONE provider must never stop us from trying the others. We exhaust every
+   configured route so a level always answers if any provider can. Returns "nokey" when
+   no route's provider key is set, "error" (with the last provider's message) if all fail. */
 export async function openChatStream(routes: Route[], messages: ChatMsg[]): Promise<OpenResult> {
   const configured = routes.filter(routeConfigured);
   if (configured.length === 0) return { kind: "nokey" };
 
   let lastError = "";
-  for (let i = 0; i < configured.length; i++) {
-    const route = configured[i];
+  for (const route of configured) {
     const label = PROVIDERS[route.provider].label;
     let resp: Response;
     try {
       resp = await openResponse(route, messages);
     } catch (e) {
       lastError = `${label}: ${e instanceof Error ? e.message : "request failed"}`;
-      continue; // network error → try next route
+      continue; // network error / timeout → try next route
     }
     if (resp.ok && resp.body) {
       return { kind: "stream", route, stream: streamFromResponse(resp) };
     }
     const detail = await resp.text().catch(() => "");
     lastError = `${label} error ${resp.status}: ${detail.slice(0, 200)}`;
-    const isLast = i === configured.length - 1;
-    if (!isLast && shouldFallThrough(resp.status, detail)) continue;
-    break; // auth error or last route: stop
+    continue; // any HTTP error → try the next route
   }
   return { kind: "error", message: lastError || "No model could be reached." };
 }
