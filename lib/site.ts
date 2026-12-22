@@ -20,7 +20,8 @@ export const LEGAL_UPDATED = "20 December 2026";
 export const NAV = [
   { label: "Product", href: "/product" },
   { label: "Images", href: "/image" },
-  { label: "Pricing", href: "/pricing" },
+  // Pricing hidden for the free-for-all launch (Orbit is free for everyone). The
+  // /pricing page still exists; re-add this entry to bring the tab back.
   { label: "Download", href: "/download" },
   { label: "News", href: "/news" },
   { label: "Open app", href: "/chat" },

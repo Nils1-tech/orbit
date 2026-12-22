@@ -8,7 +8,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "",
     "/product",
     "/image",
-    "/pricing",
     "/download",
     "/news",
     "/chat",

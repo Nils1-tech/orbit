@@ -2,9 +2,10 @@
 
 import type { Conversation } from "./types";
 
-/* Phase 1 persistence: conversations live in the browser (no account yet).
-   Phase 3 replaces this with Supabase + per-user rows. Keeping it behind this
-   small module means the swap touches one file. */
+/* On-device conversation persistence (localStorage).
+   Orbit only keeps chats on the device when the user is SIGNED IN — the chat page
+   gates every call here on that. Signed-in users also sync to Neon (lib/db.ts +
+   lib/sync.ts) when a DATABASE_URL is set. Logged-out = ephemeral: nothing is kept. */
 
 const KEY = "orbit.conversations.v1";
 const MAX = 100;
@@ -31,6 +32,13 @@ export function saveConversations(list: Conversation[]) {
   } catch {
     /* quota or privacy mode — fail quietly */
   }
+}
+
+/** Wipe stored conversations from this device (used when the user is logged out,
+    so logged-out sessions leave nothing behind). */
+export function clearConversations() {
+  if (typeof window === "undefined") return;
+  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
 
 export function uid(): string {

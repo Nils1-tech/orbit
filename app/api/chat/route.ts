@@ -7,7 +7,7 @@ import { trimHistory, STYLE_VERBOSE, type WireMsg } from "@/lib/context";
 import { messagesTokens } from "@/lib/tokens";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
-import { effortAllowed } from "@/lib/plans";
+import { effortAllowed, METERED } from "@/lib/plans";
 import { searchConfigured, webSearch, toCitations, groundingBlock } from "@/lib/search";
 import type { ChatRequest, Citation } from "@/lib/types";
 
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!effortAllowed(plan, tier.id)) {
+  if (METERED && !effortAllowed(plan, tier.id)) {
     return bad(
       403,
       `The ${tier.name} effort level is a Pro feature. Upgrade to unlock it, or pick a lower level.`,
@@ -123,8 +123,11 @@ export async function POST(req: NextRequest) {
   }
 
   const providerOn = anyProviderConfigured();
-  let quota = { used: 0, limit: plan.dailyMessages, remaining: plan.dailyMessages };
-  if (providerOn) {
+  // Free-for-all launch: limit OFF (METERED=false). limit:0 tells the UI "no limit,
+  // hide the meter". The per-IP throttle above still guards against abuse. When the
+  // owner flips METERED back on, the daily cap is enforced again — nothing else changes.
+  let quota = { used: 0, limit: 0, remaining: 0 };
+  if (providerOn && METERED) {
     const q = await consume({ userId, ip, plan });
     if (!q.ok) {
       return bad(

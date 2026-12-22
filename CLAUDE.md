@@ -46,11 +46,14 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   honest "search not connected" note; search failures fall back the same way (never fabricated
   sources). NOTE: every web-search API needs a key (Google's own CSE included) — there is no
   key-free way to query Google. Adding/swapping a provider = edit only `lib/search.ts`.
-- Persistence: `lib/store.ts` — browser localStorage (always the source of truth / offline
-  fallback). Cross-device sync is wired: `lib/db.ts` (Neon Postgres, NOT Supabase — owner
-  decision) + `app/api/conversations` (GET/PUT/DELETE, auth-gated + DB-gated) + `lib/sync.ts`
-  (client merge/push/delete). Active ONLY when the user is signed in AND `DATABASE_URL` is set;
-  otherwise every sync call no-ops and Orbit stays on localStorage.
+- Persistence (SIGN-IN GATES MEMORY — owner decision): Orbit keeps chats ONLY when the user is
+  signed in. `app/chat/page.tsx` sets `persistRef` true only after `/api/auth/session` confirms a
+  user; logged-out = ephemeral (chats live in React state only, nothing written to localStorage,
+  and any chats a prior signed-in session left are wiped via `clearConversations()`). `lib/store.ts`
+  is the localStorage layer (`load/save/clearConversations`). Cross-device sync on top: `lib/db.ts`
+  (Neon Postgres, NOT Supabase) + `app/api/conversations` (GET/PUT/DELETE, auth-gated + DB-gated) +
+  `lib/sync.ts`. Sidebar shows the memory state: signed in + DB → "Synced across your devices";
+  signed in, no DB → "Saved to your account"; logged out → "Not saved — sign in to keep your chats".
 - Auth (OPTIONAL): `auth.ts` (NextAuth v5, Google, JWT sessions — no DB needed to log in).
   `authConfigured()` gates everything; `/api/status` exposes it; `components/AuthButton.tsx`
   shows the sign-in/account UI ONLY when configured (self-contained, no SessionProvider).
@@ -60,12 +63,18 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   `lib/account.ts` `resolveCaller()` returns {userId,email,plan}; plan = ORBIT_PRO_EMAILS override
   → `subscriptions` table (Neon) → default free. `lib/quota.ts` counts daily messages: durable in
   Neon (`usage_daily`) when signed in + DB set, else best-effort in-memory per user/IP (resets on
-  cold start). `/api/chat` enforces: effort gating (403 if the level isn't in the plan — e.g. Max =
-  Pro) + daily quota (429 when over); greetings/instant replies are FREE (not metered) and sample
-  mode (no provider key) is NOT metered. Quota returned via `X-Orbit-Plan/Used/Limit/Remaining`.
+  cold start). `/api/chat` enforces: effort gating (403 if the level isn't in the plan) + daily
+  quota (429 when over); greetings/instant replies are FREE (not metered) and sample mode (no
+  provider key) is NOT metered. Quota returned via `X-Orbit-Plan/Used/Limit/Remaining`.
   `/api/plan` (GET) powers the UI meter + Max lock. `/pricing` page shows Free vs Pro; Pro CTA =
-  waitlist (payments not wired — see below). Chat UI: "N/limit left today" chip (links to /pricing),
-  Max shows a "Pro" lock for free users → /pricing.
+  waitlist (payments not wired — see below).
+  FREE-FOR-ALL LAUNCH (current, owner decision): `METERED = false` in `lib/plans.ts` is the single
+  switch. While false: the daily limit is NOT enforced (`/api/chat` skips `consume`; a per-IP abuse
+  throttle still guards cost), effort gating is bypassed, Free's `allowedEfforts` includes `max`,
+  `/api/plan` returns `metered:false` + `limit:0`, and the chat UI hides the usage meter, the Max
+  "Pro" lock, and the "Unlock Max" line. The Pricing tab is removed from NAV (`lib/site.ts`), the
+  Footer, and the sitemap (the `/pricing` page itself still exists — re-add the nav entry + flip
+  `METERED` to true to bring metering/pricing back). Honesty: UI never says "unlimited".
   PAYMENTS NOT WIRED (owner: measure demand first). `/api/billing/webhook` is an inert STUB — the
   ONLY place that should ever call `setUserPlan(userId,"pro")`, and only AFTER verifying a provider
   (Razorpay India / Stripe) signature. Until then Pro is real only for ORBIT_PRO_EMAILS (owner

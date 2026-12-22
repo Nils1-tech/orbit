@@ -34,7 +34,7 @@ import { MODE_LIST, getMode } from "@/lib/modes";
 import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId, Profile } from "@/lib/types";
-import { loadConversations, saveConversations, uid, titleFrom } from "@/lib/store";
+import { loadConversations, saveConversations, clearConversations, uid, titleFrom } from "@/lib/store";
 import { fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
 
 const SAVED_KEY = "orbit.savedTokens.v1";
@@ -98,11 +98,14 @@ export default function Workspace() {
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
   const [syncOn, setSyncOn] = useState(false);
+  // null = still checking; true/false once /api/auth/session resolves.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<Profile>({ name: "", about: "" });
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [plan, setPlan] = useState<{
     plan: string;
     planName: string;
+    metered?: boolean;
     allowedEfforts: EffortId[];
     used: number;
     limit: number;
@@ -140,9 +143,11 @@ export default function Workspace() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  // Cross-device sync plumbing. syncRef gates it (true only when logged in AND a
-  // DATABASE_URL is set server-side); convsRef holds the latest list for the
-  // debounced pusher so streaming updates don't fire a request per token.
+  // Persistence gate: Orbit keeps chats on this device ONLY when signed in. Stays
+  // false until /api/auth/session confirms a user, so logged-out sessions never
+  // touch localStorage (ephemeral). syncRef adds cross-device cloud sync on top,
+  // and is true only when signed in AND a DATABASE_URL is set server-side.
+  const persistRef = useRef(false);
   const syncRef = useRef(false);
   const convsRef = useRef<Conversation[]>([]);
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -153,22 +158,41 @@ export default function Workspace() {
     pushTimer.current = setTimeout(() => { pushRemote(convsRef.current); }, 1500);
   }, []);
 
-  // Load persisted conversations + backend status once, then (if logged in and
-  // the server has a DB) pull remote history, merge it in, and push local-only
-  // conversations up. All of this no-ops safely when logged out or no DB.
+  // On mount: find out the backend status and whether the user is signed in.
+  //  • Signed in  → Orbit remembers: load this device's chats, and if the server
+  //    has a DB, pull cloud history, merge, and keep it synced across devices.
+  //  • Logged out → ephemeral: don't load or save anything, and wipe any chats a
+  //    previous signed-in session left on this device. Chats live only in memory.
   useEffect(() => {
-    const local = loadConversations();
-    setConvs(local);
     (async () => {
       let st: { modelConnected: boolean; searchConnected: boolean; authConfigured?: boolean } | null = null;
       try { st = await (await fetch("/api/status")).json(); } catch {}
       setStatus(st || { modelConnected: false, searchConnected: false });
-      if (!st?.authConfigured) return; // login not enabled → local only
-      let sess: { user?: unknown } | null = null;
-      try { sess = await (await fetch("/api/auth/session")).json(); } catch {}
-      if (!sess?.user) return; // not signed in → local only
+
+      let signed = false;
+      if (st?.authConfigured) {
+        let sess: { user?: unknown } | null = null;
+        try { sess = await (await fetch("/api/auth/session")).json(); } catch {}
+        signed = !!sess?.user;
+      }
+      setSignedIn(signed);
+
+      if (!signed) {
+        // Not signed in → keep nothing on this device.
+        persistRef.current = false;
+        clearConversations();
+        return;
+      }
+
+      // Signed in → persist on this device.
+      persistRef.current = true;
+      const local = loadConversations();
+      setConvs(local);
+      saveConversations(local);
+
+      // Add cross-device cloud sync when a DATABASE_URL is configured.
       const remote = await fetchRemote();
-      if (!remote || !remote.synced) return; // 401, or no DATABASE_URL
+      if (!remote || !remote.synced) return; // signed in but no DB → device-only
       const merged = mergeConversations(loadConversations(), remote.conversations);
       setConvs(merged);
       saveConversations(merged);
@@ -210,7 +234,8 @@ export default function Workspace() {
 
   const persist = useCallback((next: Conversation[]) => {
     setConvs(next);
-    saveConversations(next);
+    // Only touch localStorage when signed in; logged-out chats stay in memory only.
+    if (persistRef.current) saveConversations(next);
     schedulePush();
   }, [schedulePush]);
 
@@ -304,7 +329,7 @@ export default function Workspace() {
               }
             : c,
         );
-        saveConversations(next);
+        if (persistRef.current) saveConversations(next);
         return next;
       });
     };
@@ -438,7 +463,11 @@ export default function Workspace() {
           {convs.length === 0 && (
             <p className="px-2 py-6 text-sm text-ink-faint">
               Your conversations will appear here.{" "}
-              {syncOn ? "They sync across your devices." : "They're saved on this device."}
+              {signedIn
+                ? syncOn
+                  ? "They sync across your devices."
+                  : "They're saved to your account."
+                : "Sign in to save them — otherwise this chat isn't kept."}
             </p>
           )}
           <ul className="space-y-0.5">
@@ -488,11 +517,16 @@ export default function Workspace() {
               </>
             )}
           </div>
-          {syncOn && (
+          {signedIn ? (
             <div className="mt-1 flex items-center gap-1.5 text-sage-600">
-              <RefreshCw className="h-3.5 w-3.5" /> Synced across your devices
+              <RefreshCw className="h-3.5 w-3.5" />
+              {syncOn ? "Synced across your devices" : "Saved to your account"}
             </div>
-          )}
+          ) : signedIn === false ? (
+            <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
+              <CircleDashed className="h-3.5 w-3.5" /> Not saved — sign in to keep your chats
+            </div>
+          ) : null}
           <button
             onClick={() => setPersonalizeOpen(true)}
             className="mt-2 flex w-full items-center gap-1.5 text-ink-soft transition hover:text-ink"
@@ -548,8 +582,8 @@ export default function Workspace() {
 
           <div className="flex-1" />
 
-          {/* Daily usage meter — click to see plans. Hidden in sample mode. */}
-          {plan && status?.modelConnected && (
+          {/* Daily usage meter — only when metering is on (free-for-all launch hides it). */}
+          {plan && plan.metered && plan.limit > 0 && status?.modelConnected && (
             <a
               href="/pricing"
               className={`mr-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
@@ -597,8 +631,9 @@ export default function Workspace() {
                     {EFFORT_TIERS.map((t) => {
                       const Icon = EFFORT_ICON[t.id];
                       const on = t.id === effortObj.id;
-                      // Locked only when the plan is loaded AND this level isn't in it.
-                      const locked = !!plan && !plan.allowedEfforts.includes(t.id);
+                      // Locked only when metering is on AND this level isn't in the plan.
+                      // Free-for-all launch (metered off) → nothing is locked.
+                      const locked = !!plan && !!plan.metered && !plan.allowedEfforts.includes(t.id);
                       return (
                         <button
                           key={t.id}
@@ -636,7 +671,7 @@ export default function Workspace() {
                   <p className="border-t border-line px-4 py-2.5 text-[11px] leading-snug text-ink-faint">
                     Higher effort = a stronger model and better answers, but more tokens.
                     Orbit auto-selects the best available model for each level.
-                    {plan?.plan === "free" && (
+                    {plan?.metered && plan?.plan === "free" && (
                       <>
                         {" "}
                         <a href="/pricing" className="font-medium text-clay-600 hover:underline">

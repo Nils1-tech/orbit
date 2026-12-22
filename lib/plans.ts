@@ -5,9 +5,16 @@
    enforcement, /api/plan) follows. Nothing else needs to change.
 
    Honesty (CLAUDE.md): limits are finite numbers — never "unlimited". Pro is a
-   high-but-bounded cap so costs stay predictable. */
+   high-but-bounded cap so costs stay predictable.
+
+   LAUNCH SWITCH — METERED: while false, Orbit is free for everyone: the daily
+   message limit is NOT enforced, every effort level is open, and the UI hides the
+   usage meter / Pro locks / pricing. A per-IP abuse throttle still protects costs
+   (app/api/chat). Flip to true to bring the per-plan daily caps back. */
 
 import type { EffortId } from "./models";
+
+export const METERED = false;
 
 export type PlanId = "free" | "pro";
 
@@ -42,8 +49,10 @@ export const PLANS: Record<PlanId, Plan> = {
     period: "",
     tagline: "Everything you need to get going — no card, no catch.",
     dailyMessages: 25,
-    allowedEfforts: ["quick", "balanced", "smart"],
-    maxConversationMessages: 40,
+    // Free-for-all launch: all effort levels open to everyone (METERED is off, so
+    // the daily cap above is not enforced either).
+    allowedEfforts: ["quick", "balanced", "smart", "max"],
+    maxConversationMessages: 100,
     features: [
       "All free models (Llama, Gemini, DeepSeek, Qwen, Mistral…)",
       "Quick, Balanced & Smart effort levels",
