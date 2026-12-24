@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   return Response.json({
     modelConnected: anyProviderConfigured(),
-    // True when EITHER search provider (Google Custom Search or Tavily) is set.
+    // True when a search provider is set (Tavily; Google Custom Search only until 1 Jan 2027).
     searchConnected: searchConfigured(),
     // Login is optional; the UI shows the sign-in button only when it's set up.
     authConfigured: authConfigured(),

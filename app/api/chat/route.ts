@@ -8,7 +8,7 @@ import { messagesTokens } from "@/lib/tokens";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { effortAllowed, METERED } from "@/lib/plans";
-import { searchConfigured, webSearch, toCitations, groundingBlock } from "@/lib/search";
+import { searchConfigured, runSearch, toCitations, groundingBlock } from "@/lib/search";
 import type { ChatRequest, Citation } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -143,11 +143,19 @@ export async function POST(req: NextRequest) {
   // failure we fall back to a normal answer with no sources (never fabricated).
   let citations: Citation[] = [];
   let groundNote = "";
+  // "ok" = searched; "failed" = a provider is set but didn't answer; "" = no search ran.
+  let searchState = "";
   if (providerOn && mode.usesSearch && searchConfigured() && lastUser.trim()) {
-    const results = await webSearch(lastUser, 4);
+    const { results, failed } = await runSearch(lastUser, 4);
+    searchState = failed ? "failed" : "ok";
     if (results.length) {
       citations = toCitations(results);
       groundNote = "\n\n" + groundingBlock(lastUser, results);
+    } else if (failed) {
+      groundNote =
+        "\n\nLive web search was unavailable for this question, so you have NO current web " +
+        "sources. Say briefly that you couldn't check the web this time, answer from your own " +
+        "knowledge, and do not cite or invent any sources.";
     }
   }
 
@@ -238,6 +246,7 @@ export async function POST(req: NextRequest) {
       "X-Orbit-Limit": String(quota.limit),
       "X-Orbit-Remaining": String(quota.remaining),
       "X-Orbit-Citations": h(JSON.stringify(citations)),
+      "X-Orbit-Search": searchState,
       "X-Orbit-Error": h(opened.kind === "error" ? opened.message : ""),
     },
   });

@@ -33,19 +33,20 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
 - Chat API: `app/api/chat/route.ts` — validates size/count, throttles per IP, streams text;
   metadata returned via `X-Orbit-Model` / `X-Orbit-Mock` / `X-Orbit-Plan|Used|Limit|Remaining` /
   `X-Orbit-Citations` response headers.
-- Web research (Research mode): `lib/search.ts` — MULTI-PROVIDER, gated by whichever key is set
-  (either flips `searchConnected`, reported by `/api/status` via `searchConfigured()`):
-  • Google Custom Search — needs BOTH `GOOGLE_SEARCH_API_KEY` + `GOOGLE_SEARCH_CX`. Bigger free tier:
-    100 queries/day (~3,000/mo). Preferred when both keys are present.
-  • Tavily — `ORBIT_SEARCH_API_KEY`. Free tier ~1,000/mo, AI-ready results, no CX id needed.
-  `webSearch(q)` uses Google if configured, else Tavily, else returns [] (all failures → []). In
-  Research mode, when a model will answer AND a provider is configured, `/api/chat` runs
-  `webSearch(lastUser)`, appends a numbered grounding block to the system prompt (model cites inline
-  [1],[2]… from REAL retrieved URLs only), and returns the sources via `X-Orbit-Citations` (JSON).
-  The chat Bubble renders a "Sources" list. No key → answers from the model's own knowledge with the
-  honest "search not connected" note; search failures fall back the same way (never fabricated
-  sources). NOTE: every web-search API needs a key (Google's own CSE included) — there is no
-  key-free way to query Google. Adding/swapping a provider = edit only `lib/search.ts`.
+- Web research (Research mode): `lib/search.ts` — gated by whichever key is set (flips
+  `searchConnected`, reported by `/api/status` via `searchConfigured()`):
+  • Tavily — `ORBIT_SEARCH_API_KEY` (Bearer header). MAIN provider. Free tier 1,000/mo, no card.
+  • Google Custom Search (`GOOGLE_SEARCH_API_KEY` + `GOOGLE_SEARCH_CX`) — legacy FALLBACK only.
+    Google closed it to new customers and ends it on 1 Jan 2027; Orbit stops calling it from
+    that date automatically. Delete the Google code once the date has passed.
+  `runSearch(q)` tries Tavily, then Google; returns `{ results, failed }`. In Research mode, when
+  a model will answer AND a provider is configured, `/api/chat` appends a numbered grounding block
+  to the system prompt (model cites inline [1],[2]… from REAL retrieved URLs only) and returns the
+  sources via `X-Orbit-Citations` (JSON); the Bubble renders "Sources". If every provider fails,
+  the model is told it has no web sources and `X-Orbit-Search: failed` makes the Bubble show a
+  "Live web search didn't answer this time" note. No key → answers from the model's own knowledge
+  with the honest "search not connected" note (never fabricated sources).
+  Adding/swapping a provider = edit only `lib/search.ts`.
 - Persistence (SIGN-IN GATES MEMORY — owner decision): Orbit keeps chats ONLY when the user is
   signed in. `app/chat/page.tsx` sets `persistRef` true only after `/api/auth/session` confirms a
   user; logged-out = ephemeral (chats live in React state only, nothing written to localStorage,
