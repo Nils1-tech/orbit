@@ -49,7 +49,7 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
 - Persistence (SIGN-IN GATES MEMORY — owner decision): Orbit keeps chats ONLY when the user is
   signed in. `app/chat/page.tsx` sets `persistRef` true only after `/api/auth/session` confirms a
   user; logged-out = ephemeral (chats live in React state only, nothing written to localStorage,
-  and any chats a prior signed-in session left are wiped via `clearConversations()`). `lib/store.ts`
+  and any chats a prior signed-in session left are wiped via `clearConversations()`). The wipe happens ONLY when the server clearly says nobody is signed in: `lib/session.ts` `checkSignIn()` returns signed-in / signed-out / unknown (retries twice), and on unknown (network error, 5xx, bad JSON) the page leaves stored chats untouched and shows "Couldn't check sign-in". `lib/store.ts`
   is the localStorage layer (`load/save/clearConversations`). Cross-device sync on top: `lib/db.ts`
   (Neon Postgres, NOT Supabase) + `app/api/conversations` (GET/PUT/DELETE, auth-gated + DB-gated) +
   `lib/sync.ts`. Sidebar shows the memory state: signed in + DB → "Synced across your devices";
