@@ -36,6 +36,7 @@ import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId, Profile } from "@/lib/types";
 import { loadConversations, saveConversations, clearConversations, uid, titleFrom } from "@/lib/store";
 import { fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
+import { checkSignIn } from "@/lib/session";
 
 const SAVED_KEY = "orbit.savedTokens.v1";
 const PROFILE_KEY = "orbit.profile.v1";
@@ -100,6 +101,8 @@ export default function Workspace() {
   const [syncOn, setSyncOn] = useState(false);
   // null = still checking; true/false once /api/auth/session resolves.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  // True when the sign-in check couldn't get a clear answer (saved chats are left alone).
+  const [signCheckFailed, setSignCheckFailed] = useState(false);
   const [profile, setProfile] = useState<Profile>({ name: "", about: "" });
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [plan, setPlan] = useState<{
@@ -163,18 +166,22 @@ export default function Workspace() {
   //    has a DB, pull cloud history, merge, and keep it synced across devices.
   //  • Logged out → ephemeral: don't load or save anything, and wipe any chats a
   //    previous signed-in session left on this device. Chats live only in memory.
+  //  • Couldn't tell (network error, server error) → leave this device's saved
+  //    chats exactly as they are. A failed check is NOT a sign-out.
   useEffect(() => {
     (async () => {
-      let st: { modelConnected: boolean; searchConnected: boolean; authConfigured?: boolean } | null = null;
-      try { st = await (await fetch("/api/status")).json(); } catch {}
+      const { status: st, signIn } = await checkSignIn();
       setStatus(st || { modelConnected: false, searchConnected: false });
 
-      let signed = false;
-      if (st?.authConfigured) {
-        let sess: { user?: unknown } | null = null;
-        try { sess = await (await fetch("/api/auth/session")).json(); } catch {}
-        signed = !!sess?.user;
+      if (signIn === "unknown") {
+        // Don't load-and-save and don't wipe: stored chats stay untouched until a
+        // later visit can confirm who is signed in. This chat isn't saved meanwhile.
+        persistRef.current = false;
+        setSignCheckFailed(true);
+        return;
       }
+
+      const signed = signIn === "signed-in";
       setSignedIn(signed);
 
       if (!signed) {
@@ -463,7 +470,9 @@ export default function Workspace() {
           {convs.length === 0 && (
             <p className="px-2 py-6 text-sm text-ink-faint">
               Your conversations will appear here.{" "}
-              {signedIn
+              {signCheckFailed
+                ? "Orbit couldn't check your sign-in just now, so this chat isn't being saved. Any chats already saved on this device are safe — reload to try again."
+                : signedIn
                 ? syncOn
                   ? "They sync across your devices."
                   : "They're saved to your account."
@@ -517,7 +526,11 @@ export default function Workspace() {
               </>
             )}
           </div>
-          {signedIn ? (
+          {signCheckFailed ? (
+            <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
+              <CircleDashed className="h-3.5 w-3.5" /> Couldn&apos;t check sign-in — saved chats are safe, reload to retry
+            </div>
+          ) : signedIn ? (
             <div className="mt-1 flex items-center gap-1.5 text-sage-600">
               <RefreshCw className="h-3.5 w-3.5" />
               {syncOn ? "Synced across your devices" : "Saved to your account"}
