@@ -363,7 +363,8 @@ export default function Workspace() {
           if (Array.isArray(parsed) && parsed.length) citations = parsed;
         } catch {}
       }
-      patch({ mock, modelLabel, routerReason, savedTokens: saved, citations });
+      const searchFailed = resp.headers.get("X-Orbit-Search") === "failed" || undefined;
+      patch({ mock, modelLabel, routerReason, savedTokens: saved, citations, searchFailed });
       if (saved > 0) bumpSaved(saved);
 
       // Update the daily-usage meter from the response headers (no extra fetch).
@@ -697,8 +698,8 @@ export default function Workspace() {
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   Live web search isn&apos;t connected on this server yet, so Research answers use the
-                  model&apos;s own knowledge and won&apos;t include sources. Add Google Custom Search
-                  (GOOGLE_SEARCH_API_KEY + GOOGLE_SEARCH_CX) or a Tavily key to turn on real citations.
+                  model&apos;s own knowledge and won&apos;t include sources. Add a Tavily key
+                  (ORBIT_SEARCH_API_KEY) to turn on real citations.
                 </span>
               </div>
             )}
@@ -1121,6 +1122,13 @@ function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void;
           </div>
         ) : (
           <MessageContent text={msg.content} />
+        )}
+
+        {!msg.error && msg.searchFailed && (
+          <div className="mt-3 flex items-start gap-1.5 rounded-xl border border-line bg-paper-sunk px-3 py-2 text-xs text-ink-soft">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>Live web search didn&apos;t answer this time, so this reply has no sources. Try again in a moment.</span>
+          </div>
         )}
 
         {!msg.error && !!msg.citations?.length && (

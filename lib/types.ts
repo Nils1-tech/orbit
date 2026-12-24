@@ -10,6 +10,8 @@ export type Message = {
   content: string;
   /** Present on research answers; sources actually retrieved for this message. */
   citations?: Citation[];
+  /** True when Research mode tried live web search and it didn't answer. */
+  searchFailed?: boolean;
   /** Which model produced this (for transparency). */
   modelLabel?: string;
   /** Why the router picked that model (shown as a small badge). */
