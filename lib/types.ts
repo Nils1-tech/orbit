@@ -39,7 +39,22 @@ export type Conversation = {
   messages: Message[];
   createdAt: number;
   updatedAt: number;
+  /** On-device bookkeeping for cross-device sync; stripped before upload. */
+  sync?: SyncMeta;
 };
+
+/** What this device last agreed with the server about one conversation. */
+export type SyncMeta = {
+  /** Server revision this copy is based on (0 = never uploaded). */
+  rev: number;
+  /** Message ids in that revision, so a later merge can tell "added" from "removed". */
+  ids: string[];
+  /** True when this copy has changes the server hasn't accepted yet. */
+  dirty: boolean;
+};
+
+/** A conversation as the server returns it. */
+export type RemoteConversation = Omit<Conversation, "sync"> & { rev: number };
 
 /** Wire format for the chat API request. */
 export type ChatRequest = {

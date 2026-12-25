@@ -47,13 +47,19 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   sources). NOTE: every web-search API needs a key (Google's own CSE included) — there is no
   key-free way to query Google. Adding/swapping a provider = edit only `lib/search.ts`.
 - Persistence (SIGN-IN GATES MEMORY — owner decision): Orbit keeps chats ONLY when the user is
-  signed in. `app/chat/page.tsx` sets `persistRef` true only after `/api/auth/session` confirms a
-  user; logged-out = ephemeral (chats live in React state only, nothing written to localStorage,
-  and any chats a prior signed-in session left are wiped via `clearConversations()`). `lib/store.ts`
-  is the localStorage layer (`load/save/clearConversations`). Cross-device sync on top: `lib/db.ts`
-  (Neon Postgres, NOT Supabase) + `app/api/conversations` (GET/PUT/DELETE, auth-gated + DB-gated) +
-  `lib/sync.ts`. Sidebar shows the memory state: signed in + DB → "Synced across your devices";
-  signed in, no DB → "Saved to your account"; logged out → "Not saved — sign in to keep your chats".
+  signed in. `lib/useChats.ts` owns the chat list, saving and syncing; `app/chat/page.tsx` only calls
+  `put` / `stream` / `finishStream` / `remove`. Logged-out = ephemeral (React state only), and a
+  CONFIRMED sign-out wipes this device's chats. `lib/session.ts` returns in / out / unknown: a failed
+  check is "unknown" and must NEVER wipe anything. `lib/store.ts` is the localStorage layer: per-chat
+  writes (tabs don't clobber each other), tied to one account, plus a queue of unconfirmed deletes.
+- Cross-device sync: `lib/db.ts` (Neon Postgres, NOT Supabase) + `app/api/conversations`
+  (GET/PUT/DELETE, auth-gated + DB-gated) + `lib/sync.ts`. Each chat has a server `rev`; a save is
+  accepted only on top of the rev the device last saw, else the server returns its copy and the client
+  merges by message id and re-sends. Never go back to "newest updatedAt wins": a stale device that
+  sends a message has the newest timestamp. Deletes always win and leave an emptied marker row
+  (`deleted_at`) so old devices can't restore the chat. New columns are added by `ensureSchema()`.
+- The sidebar line (`MEMORY_LABEL` in `app/chat/page.tsx`) must be literally true: "Synced across your
+  devices" only once every chat is in the DB; no DB → "Saved on this device only, until you sign out".
 - Auth (OPTIONAL): `auth.ts` (NextAuth v5, Google, JWT sessions — no DB needed to log in).
   `authConfigured()` gates everything; `/api/status` exposes it; `components/AuthButton.tsx`
   shows the sign-in/account UI ONLY when configured (self-contained, no SessionProvider).
@@ -147,11 +153,8 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   when DATABASE_URL is set; falls back to a best-effort in-memory count + server log otherwise. GET returns
   the total count. Payments deliberately NOT wired (owner: measure demand via waitlist first).
 - Optional Google login shipped (NextAuth v5, JWT) and VERIFIED live on Vercel by the owner.
-- Cross-device history sync shipped (`lib/db.ts` + `/api/conversations` + `lib/sync.ts`): on login,
-  Orbit pulls the user's cloud conversations, merges with local (newest `updatedAt` wins), and
-  debounce-pushes changes; delete removes the cloud row too. Needs `DATABASE_URL` (a free Neon
-  pooled connection string) set on Vercel + redeploy to turn on — until then it silently stays local.
-  A small "Synced across your devices" indicator shows in the sidebar when active.
+- Cross-device history sync shipped (see "Cross-device sync" above). Needs `DATABASE_URL` (a free Neon
+  pooled connection string) set on Vercel + redeploy to turn on — until then chats stay on the device.
 - Still to do: durable per-user quotas (needs the DB, schema can extend), real web search (Phase 4),
   waitlist persistence, desktop installer build (run `.github/workflows/desktop.yml` on GitHub).
 - Desktop app: `desktop/` is a separate Electron project (own package.json; NOT part of the Next
