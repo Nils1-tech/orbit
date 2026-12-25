@@ -30,7 +30,7 @@ const MODES = [
     name: "Research",
     color: "text-sky-500",
     ring: "bg-sky-100",
-    desc: "Ask real questions and get structured answers. Real web sources with citations are on the way.",
+    desc: "Ask real questions and get structured answers, with clickable web sources when search is available.",
   },
   {
     icon: GraduationCap,
@@ -44,13 +44,13 @@ const MODES = [
 const FEATURES = [
   {
     icon: Sparkles,
-    title: "Many models, one simple picker",
-    desc: "Choose Fast, Balanced, or More capable. Orbit routes to an available provider — no tokens or setup to think about.",
+    title: "Many models, one simple dial",
+    desc: "Choose Quick, Balanced, Smart, or Max. Orbit routes to an available provider — no tokens or setup to think about.",
   },
   {
     icon: ShieldCheck,
-    title: "Private by design",
-    desc: "Keys stay server-side. Your prompts go only to the model you pick, and you can delete conversations anytime.",
+    title: "Clear about your data",
+    desc: "Signed-out chats aren't saved, and you can delete saved ones anytime. Prompts go to third-party AI providers to get you an answer.",
   },
   {
     icon: Gauge,
@@ -235,7 +235,7 @@ export default function Landing() {
               <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-[#e7dccf]/60">
                 <span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-sage-300" /> Free to start</span>
                 <span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-sage-300" /> Multiple models</span>
-                <span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-sage-300" /> Private by design</span>
+                <span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-sage-300" /> Signed-out chats aren&apos;t saved</span>
               </div>
             </Reveal>
           </div>

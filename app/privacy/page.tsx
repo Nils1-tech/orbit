@@ -24,13 +24,23 @@ export default function PrivacyPage() {
       <h2>1. What we collect</h2>
       <ul>
         <li>
-          <strong>Your prompts &amp; conversations.</strong> What you type into Orbit. By default these are
-          stored only in your browser on your device. If you sign in, they can also sync to our database so
-          you can access them across devices.
+          <strong>Your prompts &amp; conversations.</strong> What you type into Orbit and the replies you get. If
+          you&apos;re signed out, we don&apos;t save your chats: they disappear when you close or reload the
+          page. If you sign in, they&apos;re saved in your browser and, when cloud sync is on, in our database
+          so you can open them on your other devices.
         </li>
         <li>
           <strong>Account info (optional).</strong> If you sign in with Google, we receive your name, email,
-          and profile image to identify your account.
+          and profile image. These are kept in your sign-in cookie. Synced chats are stored against your
+          Google account ID.
+        </li>
+        <li>
+          <strong>Personalise details (optional).</strong> The name and &ldquo;about me&rdquo; you add are saved
+          in your browser, signed in or not, and sent along with each message so replies can be tailored to you.
+        </li>
+        <li>
+          <strong>Image prompts.</strong> Your most recent image prompts and links to the images are saved in
+          your browser, signed in or not.
         </li>
         <li>
           <strong>Waitlist email (optional).</strong> If you join a waitlist, we keep the email you submit.
@@ -43,7 +53,7 @@ export default function PrivacyPage() {
 
       <h2>2. How we use it</h2>
       <ul>
-        <li>to provide and operate the Service and save your conversations;</li>
+        <li>to provide and operate the Service and, if you&apos;re signed in, save your conversations;</li>
         <li>to prevent abuse, enforce limits, and keep Orbit reliable and secure;</li>
         <li>to understand overall usage and improve the product;</li>
         <li>to contact you about a waitlist you joined, if applicable.</li>
@@ -51,17 +61,27 @@ export default function PrivacyPage() {
 
       <h2>3. Where your prompts go</h2>
       <p>
-        To generate answers and images, Orbit sends your prompts to third-party providers that run the AI
-        models, perform web search, and create images, and we rely on hosting and analytics providers. These
-        providers process the data needed to return a result, under their own privacy terms. We don&apos;t
-        control their practices, so review their policies if that matters to you.
+        This applies whether or not you&apos;re signed in. To answer you, Orbit sends your message, the recent
+        part of the conversation, and any Personalise details to a third-party AI model provider. You choose an
+        effort level, not a provider: Orbit picks one, and may try others if the first doesn&apos;t respond. In
+        Research mode, your question may also go to a web-search provider.
+      </p>
+      <p>
+        When you create an image, your browser sends the prompt directly to a third-party image service, which
+        also sees your IP address. Generated images may be open to anyone who has the link.
+      </p>
+      <p>
+        We also rely on hosting and analytics providers. All of these providers handle data under their own
+        terms. Some, especially on free tiers, may keep what you send, have people review it, or use it to
+        improve their products. Please don&apos;t enter sensitive, confidential, or personal information.
       </p>
 
       <h2>4. Storage, sync &amp; hosting</h2>
       <p>
-        Conversations and generated images are stored in your browser by default. If you&apos;re signed in and
-        cloud sync is enabled, conversations are also stored in our hosted database so they&apos;re available
-        across your devices. The site and app are hosted on a cloud platform; data may be processed on servers
+        Signed-out chats are not stored in your browser or our database. Signed-in chats are stored in your
+        browser and, when cloud sync is on, in our hosted database. The chat sidebar shows whether your chats
+        are being saved. If you sign out, chats left in that browser are cleared the next time the chat page
+        opens and confirms you&apos;re signed out; synced copies stay in our database until you delete them. The site and app are hosted on a cloud platform; data may be processed on servers
         located in other countries.
       </p>
 
@@ -80,9 +100,19 @@ export default function PrivacyPage() {
       <h2>7. Keeping &amp; deleting your data</h2>
       <ul>
         <li>You can delete any conversation in the app at any time; deleting also removes its synced copy.</li>
-        <li>Conversations and images kept only in your browser are cleared when you clear your browser data.</li>
         <li>
-          To delete your account data, contact us{CONTACT_EMAIL ? <> at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></> : null} and we&apos;ll remove it.
+          Clearing your browser data removes the chats, Personalise details, image prompts, and image links kept
+          in that browser. It does not remove synced chats or images held by the image service.
+        </li>
+        <li>
+          {CONTACT_EMAIL ? (
+            <>
+              To delete your account data or waitlist email, contact us at{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we&apos;ll remove it.
+            </>
+          ) : (
+            <>A contact email for deleting account data or a waitlist email will be published here soon.</>
+          )}
         </li>
       </ul>
 

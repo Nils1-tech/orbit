@@ -801,8 +801,8 @@ function PersonalizeModal({
         </div>
         <h3 className="font-serif text-xl text-ink">Help Orbit get to know you</h3>
         <p className="mt-1.5 text-sm text-ink-soft">
-          Optional. Orbit will greet you by name and tailor its answers to you. Saved on this device only —
-          never shared.
+          Optional. Orbit will greet you by name and tailor its answers to you. Saved in this
+          browser and sent to the AI provider with your messages.
         </p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <div>
@@ -955,7 +955,7 @@ function EmptyState({
       </p>
       {connected && (
         <p className="mx-auto mt-2 text-xs text-ink-faint">
-          Free to use · no sign-in needed · your chats stay on this device
+          Free to use · no sign-in needed · sign in only if you want chats saved
         </p>
       )}
       {!connected && (

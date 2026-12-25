@@ -57,7 +57,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "All free models (Llama, Gemini, DeepSeek, Qwen, Mistral…)",
       "Quick, Balanced & Smart effort levels",
       "Guided modes: Everyday, Research, Study",
-      "Saved history + the token-saver that keeps you cheap",
+      "Saved history when you sign in + the token-saver that keeps you cheap",
       "Cross-device sync when you sign in",
     ],
     cta: "Start free",

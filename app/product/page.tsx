@@ -24,7 +24,7 @@ import { PRODUCTS } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Product",
   description:
-    "Orbit Bot: a friendly AI workspace with guided modes, a simple effort dial that picks the right model for you, saved history, and privacy by design.",
+    "Orbit Bot: a friendly AI workspace with guided modes, a simple effort dial that picks the right model for you, and saved history when you sign in.",
 };
 
 const EFFORT_ICON: Record<EffortId, typeof Zap> = {
@@ -44,8 +44,8 @@ const MODE_CARDS = [
 const CAPS = [
   { icon: MessagesSquare, title: "Guided modes", desc: "Everyday, Research, Study, and Code — each tuned for the task, all in one chat." },
   { icon: Gauge, title: "Effort dial", desc: "Pick Quick, Balanced, Smart or Max — Orbit auto-selects the best model for the job. No model names to learn." },
-  { icon: History, title: "Saved history", desc: "Conversations are kept so you can pick up where you left off, and delete anytime." },
-  { icon: ShieldCheck, title: "Private by design", desc: "Keys stay server-side; prompts go only to the model you choose." },
+  { icon: History, title: "Saved history", desc: "Sign in and your conversations are kept so you can pick up where you left off, and delete anytime." },
+  { icon: ShieldCheck, title: "Clear about your data", desc: "Signed-out chats aren't saved. Prompts go to third-party AI providers to get you an answer." },
 ];
 
 export default function ProductPage() {

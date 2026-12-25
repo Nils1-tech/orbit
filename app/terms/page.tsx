@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LegalLayout from "@/components/site/LegalLayout";
+import { METERED } from "@/lib/plans";
 import { CONTACT_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -55,21 +56,29 @@ export default function TermsPage() {
 
       <h2>5. Accounts</h2>
       <p>
-        Signing in is optional (via Google) and enables saving your conversations across devices. Keep your
-        account secure; you&apos;re responsible for activity under it.
+        Signing in is optional (via Google). Orbit saves your conversations only while you&apos;re signed in, and
+        can sync them across your devices when cloud sync is on. Signed-out chats are not saved. Keep your account
+        secure; you&apos;re responsible for activity under it.
       </p>
 
       <h2>6. Plans and payments</h2>
       <p>
-        The free plan has usage limits shown in the app. A paid &ldquo;Pro&rdquo; plan is planned; until it
+        {METERED ? (
+          <>The free plan has a daily message limit, shown in the app.</>
+        ) : (
+          <>Orbit is currently free, with no daily message limit.</>
+        )}{" "}
+        To keep the Service reliable, we limit how quickly you can send messages and how long a message or
+        conversation can be. AI providers have limits of their own, so replies may sometimes be unavailable. We
+        may change these limits. A paid &ldquo;Pro&rdquo; plan is planned; until it
         is officially launched and you actively subscribe, you are not charged. If paid plans launch, pricing,
         billing, taxes, and any refund terms will be shown at checkout and apply from then.
       </p>
 
       <h2>7. Third-party services</h2>
       <p>
-        To answer you, Orbit sends your prompts to third-party AI model providers, a web-search provider, and
-        an image-generation provider, and uses hosting and analytics providers. Their handling of data is
+        To answer you, Orbit sends your prompts to third-party AI model providers and, depending on the feature,
+        a web-search provider or an image-generation provider. It also uses hosting and analytics providers. Their handling of data is
         governed by their own terms and policies. See our{" "}
         <Link href="/privacy">Privacy Policy</Link> for details.
       </p>
