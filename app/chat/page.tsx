@@ -34,8 +34,8 @@ import { MODE_LIST, getMode } from "@/lib/modes";
 import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/models";
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId, Profile } from "@/lib/types";
-import { loadConversations, saveConversations, clearConversations, uid, titleFrom } from "@/lib/store";
-import { fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
+import { uid, titleFrom } from "@/lib/store";
+import { useChats, type Memory } from "@/lib/useChats";
 
 const SAVED_KEY = "orbit.savedTokens.v1";
 const PROFILE_KEY = "orbit.profile.v1";
@@ -86,8 +86,33 @@ const ACCENT: Record<
   },
 };
 
+// What the sidebar says about where chats are kept. Each line must be literally true.
+const MEMORY_LABEL: Record<Memory, string> = {
+  checking: "Checking where your chats are saved…",
+  unknown: "Couldn't check your sign-in. Saved chats are still safe.",
+  out: "Not saved — sign in to keep your chats",
+  full: "Not saved — this browser's storage is full or blocked",
+  device: "Saved on this device only, until you sign out",
+  synced: "Synced across your devices",
+  syncing: "Syncing your latest changes…",
+  "sync-error": "Saved on this device. Sync will retry.",
+  partial: "Synced, except chats too large to sync",
+};
+const MEMORY_EMPTY: Record<Memory, string> = {
+  checking: "",
+  unknown: "We couldn't check your sign-in, so saved chats aren't shown yet.",
+  out: "Sign in to save them — otherwise this chat isn't kept.",
+  full: "This browser's storage is full or blocked, so they can't be saved here.",
+  device: "They're saved on this device only, until you sign out.",
+  synced: "They sync across your devices.",
+  syncing: "They sync across your devices.",
+  "sync-error": "They're saved on this device, and sync will retry.",
+  partial: "They sync across your devices.",
+};
+
 export default function Workspace() {
-  const [convs, setConvs] = useState<Conversation[]>([]);
+  const chats = useChats();
+  const { convs, status, memory } = chats;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mode, setMode] = useState<ModeId>("everyday");
   const [effort, setEffort] = useState<EffortId>(DEFAULT_EFFORT);
@@ -97,9 +122,6 @@ export default function Workspace() {
   const [effortMenu, setEffortMenu] = useState(false);
   const [savedTotal, setSavedTotal] = useState(0);
   const [waitlistModel, setWaitlistModel] = useState<string | null>(null);
-  const [syncOn, setSyncOn] = useState(false);
-  // null = still checking; true/false once /api/auth/session resolves.
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<Profile>({ name: "", about: "" });
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [plan, setPlan] = useState<{
@@ -136,71 +158,9 @@ export default function Workspace() {
       return next;
     });
   }, []);
-  const [status, setStatus] = useState<{ modelConnected: boolean; searchConnected: boolean } | null>(
-    null,
-  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
-
-  // Persistence gate: Orbit keeps chats on this device ONLY when signed in. Stays
-  // false until /api/auth/session confirms a user, so logged-out sessions never
-  // touch localStorage (ephemeral). syncRef adds cross-device cloud sync on top,
-  // and is true only when signed in AND a DATABASE_URL is set server-side.
-  const persistRef = useRef(false);
-  const syncRef = useRef(false);
-  const convsRef = useRef<Conversation[]>([]);
-  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => { convsRef.current = convs; }, [convs]);
-  const schedulePush = useCallback(() => {
-    if (!syncRef.current) return;
-    if (pushTimer.current) clearTimeout(pushTimer.current);
-    pushTimer.current = setTimeout(() => { pushRemote(convsRef.current); }, 1500);
-  }, []);
-
-  // On mount: find out the backend status and whether the user is signed in.
-  //  • Signed in  → Orbit remembers: load this device's chats, and if the server
-  //    has a DB, pull cloud history, merge, and keep it synced across devices.
-  //  • Logged out → ephemeral: don't load or save anything, and wipe any chats a
-  //    previous signed-in session left on this device. Chats live only in memory.
-  useEffect(() => {
-    (async () => {
-      let st: { modelConnected: boolean; searchConnected: boolean; authConfigured?: boolean } | null = null;
-      try { st = await (await fetch("/api/status")).json(); } catch {}
-      setStatus(st || { modelConnected: false, searchConnected: false });
-
-      let signed = false;
-      if (st?.authConfigured) {
-        let sess: { user?: unknown } | null = null;
-        try { sess = await (await fetch("/api/auth/session")).json(); } catch {}
-        signed = !!sess?.user;
-      }
-      setSignedIn(signed);
-
-      if (!signed) {
-        // Not signed in → keep nothing on this device.
-        persistRef.current = false;
-        clearConversations();
-        return;
-      }
-
-      // Signed in → persist on this device.
-      persistRef.current = true;
-      const local = loadConversations();
-      setConvs(local);
-      saveConversations(local);
-
-      // Add cross-device cloud sync when a DATABASE_URL is configured.
-      const remote = await fetchRemote();
-      if (!remote || !remote.synced) return; // signed in but no DB → device-only
-      const merged = mergeConversations(loadConversations(), remote.conversations);
-      setConvs(merged);
-      saveConversations(merged);
-      syncRef.current = true;
-      setSyncOn(true);
-      pushRemote(merged); // upload anything that existed only on this device
-    })();
-  }, []);
 
   // Load the caller's plan + today's usage (gates Max + powers the usage meter).
   const refreshPlan = useCallback(async () => {
@@ -232,13 +192,6 @@ export default function Workspace() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const persist = useCallback((next: Conversation[]) => {
-    setConvs(next);
-    // Only touch localStorage when signed in; logged-out chats stay in memory only.
-    if (persistRef.current) saveConversations(next);
-    schedulePush();
-  }, [schedulePush]);
-
   function startNew() {
     setActiveId(null);
     setSidebarOpen(false);
@@ -247,15 +200,13 @@ export default function Workspace() {
   }
 
   function deleteConv(id: string) {
-    const next = convs.filter((c) => c.id !== id);
-    persist(next);
-    if (syncRef.current) deleteRemote(id);
+    chats.remove(id);
     if (activeId === id) setActiveId(null);
   }
 
   function setActiveMode(m: ModeId) {
     if (active) {
-      persist(convs.map((c) => (c.id === active.id ? { ...c, mode: m, updatedAt: Date.now() } : c)));
+      chats.put({ ...active, mode: m, updatedAt: Date.now() });
     } else {
       setMode(m);
     }
@@ -263,7 +214,7 @@ export default function Workspace() {
   function setActiveEffort(id: EffortId) {
     setEffortMenu(false);
     if (active) {
-      persist(convs.map((c) => (c.id === active.id ? { ...c, effort: id, updatedAt: Date.now() } : c)));
+      chats.put({ ...active, effort: id, updatedAt: Date.now() });
     } else {
       setEffort(id);
     }
@@ -274,8 +225,8 @@ export default function Workspace() {
     if (!content || loading) return;
 
     // Create the conversation on first message.
-    let conv = active;
-    let list = convs;
+    // Read the latest copy: Retry and Expand trim the chat just before calling this.
+    let conv = active && (chats.get(active.id) ?? active);
     if (!conv) {
       conv = {
         id: uid(),
@@ -286,7 +237,6 @@ export default function Workspace() {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
-      list = [conv, ...convs];
       setActiveId(conv.id);
     }
 
@@ -304,8 +254,7 @@ export default function Workspace() {
     };
     const convId = conv.id;
     const withUser = { ...conv, messages: [...conv.messages, userMsg, asstMsg], updatedAt: Date.now() };
-    list = list.map((c) => (c.id === convId ? withUser : c));
-    persist(list);
+    chats.put(withUser);
     setInput("");
     setLoading(true);
 
@@ -319,19 +268,11 @@ export default function Workspace() {
     };
 
     const patch = (fields: Partial<Message>) => {
-      setConvs((prev) => {
-        const next = prev.map((c) =>
-          c.id === convId
-            ? {
-                ...c,
-                updatedAt: Date.now(),
-                messages: c.messages.map((m) => (m.id === asstMsg.id ? { ...m, ...fields } : m)),
-              }
-            : c,
-        );
-        if (persistRef.current) saveConversations(next);
-        return next;
-      });
+      chats.stream(convId, (c) => ({
+        ...c,
+        updatedAt: Date.now(),
+        messages: c.messages.map((m) => (m.id === asstMsg.id ? { ...m, ...fields } : m)),
+      }));
     };
 
     try {
@@ -395,7 +336,7 @@ export default function Workspace() {
       patch({ error: "Network error — please check your connection and try again." });
     } finally {
       setLoading(false);
-      schedulePush(); // sync the finished exchange (no-op when sync is off)
+      chats.finishStream(convId); // save and sync the finished exchange
     }
   }
 
@@ -406,8 +347,7 @@ export default function Workspace() {
     if (!lastUser) return;
     // drop the trailing assistant message(s) after the last user message
     const idx = msgs.lastIndexOf(lastUser);
-    const trimmed = { ...active, messages: msgs.slice(0, idx) };
-    persist(convs.map((c) => (c.id === active.id ? trimmed : c)));
+    chats.put({ ...active, messages: msgs.slice(0, idx) });
     // re-send after state settles
     setTimeout(() => send(lastUser.content), 30);
   }
@@ -423,8 +363,7 @@ export default function Workspace() {
     const lastUser = [...msgs].reverse().find((m) => m.role === "user");
     if (!lastUser) return;
     const idx = msgs.lastIndexOf(lastUser);
-    const trimmed = { ...active, messages: msgs.slice(0, idx) };
-    persist(convs.map((c) => (c.id === active.id ? trimmed : c)));
+    chats.put({ ...active, messages: msgs.slice(0, idx) });
     setTimeout(() => send(lastUser.content, { verbose: true }), 30);
   }
 
@@ -463,11 +402,7 @@ export default function Workspace() {
           {convs.length === 0 && (
             <p className="px-2 py-6 text-sm text-ink-faint">
               Your conversations will appear here.{" "}
-              {signedIn
-                ? syncOn
-                  ? "They sync across your devices."
-                  : "They're saved to your account."
-                : "Sign in to save them — otherwise this chat isn't kept."}
+              {MEMORY_EMPTY[memory]}
             </p>
           )}
           <ul className="space-y-0.5">
@@ -517,16 +452,25 @@ export default function Workspace() {
               </>
             )}
           </div>
-          {signedIn ? (
-            <div className="mt-1 flex items-center gap-1.5 text-sage-600">
-              <RefreshCw className="h-3.5 w-3.5" />
-              {syncOn ? "Synced across your devices" : "Saved to your account"}
-            </div>
-          ) : signedIn === false ? (
-            <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
-              <CircleDashed className="h-3.5 w-3.5" /> Not saved — sign in to keep your chats
-            </div>
-          ) : null}
+          <div
+            className={`mt-1 flex items-start gap-1.5 ${memory === "synced" ? "text-sage-600" : "text-ink-faint"}`}
+          >
+            {memory === "synced" || memory === "syncing" ? (
+              <RefreshCw className="mt-px h-3.5 w-3.5 shrink-0" />
+            ) : memory === "device" ? (
+              <Check className="mt-px h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <CircleDashed className="mt-px h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>
+              {MEMORY_LABEL[memory]}{" "}
+              {(memory === "unknown" || memory === "sync-error") && (
+                <button onClick={chats.recheck} className="underline transition hover:text-ink">
+                  Try now
+                </button>
+              )}
+            </span>
+          </div>
           <button
             onClick={() => setPersonalizeOpen(true)}
             className="mt-2 flex w-full items-center gap-1.5 text-ink-soft transition hover:text-ink"
