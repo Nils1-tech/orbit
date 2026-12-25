@@ -24,7 +24,7 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
 6. **Small complete slices.** Prefer one working vertical feature over broad scaffolding.
 
 ## Architecture cheatsheet
-- UI: `app/page.tsx` is the whole workspace (client). State + streaming fetch live here.
+- UI: `app/chat/page.tsx` is the whole workspace (client); `app/page.tsx` is the landing page. State + streaming fetch live here.
 - Modes: `lib/modes.ts` — each mode has a `system` prompt, accent, and starter prompts.
 - Models: `lib/models.ts` — friendly cards, each backed by ordered provider `routes`.
   The gateway uses the first route whose key is set, so choices survive provider changes.
@@ -152,8 +152,11 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   debounce-pushes changes; delete removes the cloud row too. Needs `DATABASE_URL` (a free Neon
   pooled connection string) set on Vercel + redeploy to turn on — until then it silently stays local.
   A small "Synced across your devices" indicator shows in the sidebar when active.
-- Still to do: durable per-user quotas (needs the DB, schema can extend), real web search (Phase 4),
-  waitlist persistence, desktop installer build (run `.github/workflows/desktop.yml` on GitHub).
+- Privacy/terms wording must match the code: update `app/privacy/page.tsx` + `app/terms/page.tsx` (and
+  `LEGAL_UPDATED`) whenever saving, sync, providers or limits change. Limits that apply even with METERED
+  off: 20 requests/min per IP (best-effort, per server instance), 12,000 chars per message, and 100 messages
+  or 48,000 chars per conversation, both counting replies. So never say "no limits"; "no daily limit" is true.
+- Still to do: in-app account deletion, public contact email, desktop installer build (run `.github/workflows/desktop.yml` on GitHub).
 - Desktop app: `desktop/` is a separate Electron project (own package.json; NOT part of the Next
   build). It's a thin native shell that loads the hosted site (`ORBIT_APP_URL`, default the Vercel
   URL) — no local models (cloud-only). Has tray + global hotkey (Ctrl/Cmd+Shift+O), external links

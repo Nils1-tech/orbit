@@ -109,10 +109,7 @@ export async function POST(req: NextRequest) {
   const { userId, plan } = await resolveCaller();
 
   if (messages.length > plan.maxConversationMessages) {
-    return bad(
-      400,
-      `This conversation is too long for the ${plan.name} plan. Start a new chat, or upgrade to Pro for longer conversations.`,
-    );
+    return bad(400, "This conversation is too long. Start a new chat to keep going.");
   }
 
   if (METERED && !effortAllowed(plan, tier.id)) {

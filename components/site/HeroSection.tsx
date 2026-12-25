@@ -40,7 +40,7 @@ export default function HeroSection() {
         </h1>
 
         <p className="mt-6 max-w-xl animate-fade-up text-base text-[#e7dccf]/80 sm:text-lg">
-          Orbit is a friendly AI workspace. Ask questions, pick the right model for the task, and get
+          Orbit is a friendly AI workspace. Ask questions, choose how hard it should think, and get
           real work done — with guided modes for everyday work, research, and study.
         </p>
 
@@ -60,7 +60,7 @@ export default function HeroSection() {
         </div>
 
         <p className="mt-6 animate-fade-up text-xs text-[#e7dccf]/50">
-          Free to start · No credit card · Your prompts go only to the model you choose
+          Free to start · No credit card · No sign-in to try
         </p>
       </div>
 

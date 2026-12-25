@@ -15,7 +15,7 @@ export const SITE_DESCRIPTION =
    dedicated address (e.g. support@yourdomain) — keep personal email off public pages. */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
 export const LEGAL_ENTITY = "Orbit";
-export const LEGAL_UPDATED = "20 December 2026";
+export const LEGAL_UPDATED = "25 December 2026";
 
 export const NAV = [
   { label: "Product", href: "/product" },
@@ -133,9 +133,9 @@ export const NEWS: NewsItem[] = [
   },
   {
     id: "models",
-    title: "Many models, one simple picker",
+    title: "Many models, one simple dial",
     excerpt:
-      "Fast, Balanced, or More capable — choose the right brain for the task. Providers stay flexible behind the scenes.",
+      "Quick, Balanced, Smart, or Max — choose how hard Orbit should think and it picks an available model.",
     tag: "Feature",
     date: "Dec 2026",
     gradient: "from-sage-300 via-sage-500 to-sage-700",
@@ -170,7 +170,7 @@ export const NEWS: NewsItem[] = [
     id: "privacy",
     title: "Privacy by design",
     excerpt:
-      "Your keys stay server-side, prompts go only to the provider you pick, and you can delete conversations anytime.",
+      "Signed-out chats aren't saved, and you can delete saved conversations anytime. Prompts are sent to third-party AI providers to get you an answer.",
     tag: "Trust",
     date: "Dec 2026",
     gradient: "from-sage-300 via-sage-500 to-sky-700",

@@ -4,13 +4,13 @@ import { Check, ArrowRight, Sparkles } from "lucide-react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import { OrbitMark } from "@/components/Logo";
-import { PLAN_LIST } from "@/lib/plans";
+import { METERED, PLAN_LIST } from "@/lib/plans";
 import ProWaitlist from "./ProWaitlist";
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Start free with Orbit: all free models, guided modes, and the token-saver that keeps you cheap. Upgrade to Pro for Max effort and higher daily limits.",
+    "Start free with Orbit: all free models, guided modes, and the token-saver that keeps you cheap. A Pro plan is planned.",
 };
 
 function price(symbol: string, amount: number, period: string) {
@@ -38,8 +38,9 @@ export default function PricingPage() {
           </div>
           <h1 className="font-serif text-4xl text-ink sm:text-5xl">Simple pricing</h1>
           <p className="mx-auto mt-4 max-w-xl text-ink-soft">
-            Orbit is free to use, every day. Upgrade only when you want more — deeper reasoning and
-            a higher daily limit. No card needed to start.
+            {METERED
+              ? "Orbit is free to use, every day. Upgrade only when you want more messages. No card needed to start."
+              : "Orbit is free for everyone right now, with every effort level open and no daily message limit. The plans below are what we have in mind for later."}
           </p>
         </div>
 
@@ -62,6 +63,7 @@ export default function PricingPage() {
               <p className="mt-2 text-sm text-ink-soft">{plan.tagline}</p>
 
               <p className="mt-4 text-sm font-medium text-ink">
+                {!METERED && "Planned: "}
                 {plan.dailyMessages.toLocaleString()} messages / day
               </p>
 
@@ -89,11 +91,10 @@ export default function PricingPage() {
         <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-line bg-paper-sunk/60 p-5 text-sm text-ink-soft">
           <p className="font-medium text-ink">How limits &amp; models work</p>
           <p className="mt-1.5">
-            Your daily messages reset at midnight UTC. Greetings and quick &ldquo;hi&rdquo;s don&apos;t
-            count — Orbit answers those instantly without using a model. Every Orbit model is free to
-            run; premium models (GPT / Claude) work with your own API key (BYOK), so you&apos;re never
-            billed for someone else&apos;s usage. Payments aren&apos;t live yet, so Pro is a waitlist
-            for now; the Free plan works fully, today.
+            {METERED
+              ? "Your daily messages reset at midnight UTC. Greetings don't count — Orbit answers those instantly without using a model."
+              : "Daily message limits are off for now. Orbit still limits how quickly you can send messages and how long a message or conversation can be."}{" "}
+            Payments aren&apos;t live yet, so Pro is a waitlist and its features may change.
           </p>
         </div>
       </main>
