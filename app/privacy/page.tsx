@@ -81,7 +81,7 @@ export default function PrivacyPage() {
         Signed-out chats are not stored in your browser or our database. Signed-in chats are stored in your
         browser and, when cloud sync is on, in our hosted database. The chat sidebar shows whether your chats
         are being saved. If you sign out, chats left in that browser are cleared the next time the chat page
-        opens; synced copies stay in our database until you delete them. The site and app are hosted on a cloud platform; data may be processed on servers
+        opens and confirms you&apos;re signed out; synced copies stay in our database until you delete them. The site and app are hosted on a cloud platform; data may be processed on servers
         located in other countries.
       </p>
 

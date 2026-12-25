@@ -40,7 +40,6 @@ Legend: ✅ done · 🟡 partial · ⬜ not started
 - ✅ Server-side search (`lib/search.ts`), on when a search key is set.
 - ✅ Retrieve → answer → cite with real clickable sources.
 - ✅ No results or a failed search falls back to a normal answer; citations are never fabricated.
-- ⬜ Tell the user when a search was tried and failed.
 
 ## Phase 5 — release polish 🟡
 - ✅ Metadata, sitemap, social image, analytics; privacy and terms pages.
