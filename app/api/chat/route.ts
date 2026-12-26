@@ -159,6 +159,7 @@ export async function POST(req: NextRequest) {
   const timeZone = callerTimeZone(req);
   let citations: Citation[] = [];
   let groundNote = "";
+  let searchHits: number | null = null; // null = no search was needed
   const webPlan =
     providerOn && mode.search !== "never" && searchConfigured()
       ? searchPlan(messages, { always: mode.search === "always", timeZone })
@@ -166,6 +167,7 @@ export async function POST(req: NextRequest) {
   if (webPlan) {
     const results = await webSearch(webPlan.query, { maxResults: 4, site: webPlan.site });
     citations = toCitations(results);
+    searchHits = results.length;
     groundNote =
       "\n\n" + (results.length ? groundingBlock(webPlan.query, results) : nothingFoundNote(webPlan.site));
   }
@@ -265,6 +267,8 @@ export async function POST(req: NextRequest) {
       "X-Orbit-Citations": h(JSON.stringify(citations)),
       // Which position in the level's list answered, e.g. "0:404 1:ok". No model names.
       "X-Orbit-Attempts": opened.attempts.join(" "),
+      // Pages found: empty = didn't search, 0 = searched and found nothing usable.
+      "X-Orbit-Search": searchHits === null ? "" : String(searchHits),
       "X-Orbit-Error": h(opened.kind === "error" ? opened.message : ""),
     },
   });

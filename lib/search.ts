@@ -182,7 +182,8 @@ export function nothingFoundNote(site?: string): string {
   return (
     `A live web search was tried for this message and found nothing usable` +
     (site ? ` about ${site}` : "") +
-    `. Tell the user in one sentence that you couldn't check it live. Give no current figures as fact, ` +
-    `cite nothing, and don't guess what an unfamiliar website, person or company is.`
+    `. Start by telling the user in one sentence that you couldn't check it live, and suggest where ` +
+    `they can look. Do not give any price, rate, score, date or other current figure from memory, not even ` +
+    `a rough one. Cite nothing, and don't guess what an unfamiliar website, person or company is.`
   );
 }
