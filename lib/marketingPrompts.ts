@@ -112,6 +112,16 @@ Explain any marketing term in everyday words. Do not promise results or quote av
   );
 }
 
+const NO_MONEY =
+  /\b(bina (kisi )?(paisa|paise|paiso|kharch|kharche|budget)|(paisa|paise|budget) (nahi|nahin|nhi|zero)|muft|free (me|mein|main|mai)|for free|(without|no|zero) (spending|money|budget|cost)|without (any|paying)|don'?t have (any )?(money|budget))\b|बिना (किसी )?(पैस|खर्च|ख़र्च|बजट)|मुफ़्त|मुफ्त|(पैसे|पैसा|बजट) नहीं/i;
+
+/** Models drift to leaflets and small ads even when asked for free ideas, so spell it out. */
+export function moneyNote(question: string): string {
+  return NO_MONEY.test(question)
+    ? "\nThey have nothing to spend on this. Every idea must cost zero rupees: no ads, no printing, no newspapers, boards, paid listings, giveaways or hired help. Use only their phone, their existing customers, their shop or workplace, free online listings and their own time. Do not ask whether they could spend a little.\n"
+    : "";
+}
+
 /** The conversation. `notes` carries today's date, any web results and the reply language. */
 export function askSystem(b: Business, brief: string, research: string, learned: string, made: string, notes: string): string {
   return `${RULES}

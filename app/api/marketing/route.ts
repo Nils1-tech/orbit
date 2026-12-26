@@ -14,7 +14,7 @@ import {
 } from "@/lib/marketing";
 import { finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
 import {
-  adsPrompt, askSystem, brandPrompt, checkPrompt, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
+  adsPrompt, askSystem, brandPrompt, checkPrompt, moneyNote, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
 } from "@/lib/marketingPrompts";
 
 /* Orbit Marketing: one small job per request (read the brand, study the market or competitors'
@@ -234,7 +234,7 @@ export async function POST(req: Request) {
     const timeZone = callerTimeZone(req);
     const look = searchConfigured() ? searchPlan(turns, { always: false, timeZone }) : null;
     const found = look && !tooManyLookups(ip) ? await webSearch(look.query, { maxResults: 4, site: look.site }) : [];
-    const notes = (look ? (found.length ? groundingBlock(look.query, found) : nothingFoundNote(look.site)) : "") +
+    const notes = moneyNote(question.content) + (look ? (found.length ? groundingBlock(look.query, found) : nothingFoundNote(look.site)) : "") +
       replyNotes(question.content, { timeZone, searched: !!look, drafting: isDrafting(question.content) });
     const made = await complete(
       { system: askSystem(b, brief, research, learned, text(body.made, 3_000), notes), user: question.content, before: turns.slice(0, -1) },
