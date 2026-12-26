@@ -41,7 +41,7 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   `webSearch(q)` uses Google if configured, else Tavily, else returns [] (all failures → []).
   AUTO SEARCH (Everyday): each mode has `search: "always" | "auto" | "never"`. "auto" searches only when
   `searchPlan()` in `lib/freshness.ts` (word rules, no model call) says the question needs current info.
-  Bias to NOT searching: the free quota is ~1,000/month. Repeats within 15 min reuse results. A question
+  Festival dates always search (`festivalQuery()`): they move every year. Bias to NOT searching: the free quota is ~1,000/month. Repeats within 15 min reuse results. A question
   naming a website accepts only results from or naming that site. Nothing found → `nothingFoundNote()`.
   When a model will answer AND a provider is configured, `/api/chat` runs
   `webSearch(query)`, appends a numbered grounding block to the system prompt (model cites inline

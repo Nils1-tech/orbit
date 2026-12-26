@@ -24,6 +24,21 @@ const OFFICE = "ceo|president|prime minister|chief minister|pm|cm|governor|chair
 const PRODUCT =
   "phone|phones|mobile|mobiles|smartphone|smartphones|laptop|laptops|tablet|tv|earbuds|headphones|smartwatch|car|cars|bike|bikes|scooter|camera|ac|fridge|credit card|credit cards|mutual fund|mutual funds|fd|broadband|recharge plan";
 
+// Their dates move every year, so a date from memory is often last year's.
+const FESTIVAL =
+  "diwali|deepavali|holi|eid|ramadan|ramzan|raksha ?bandhan|rakhi|navratri|navaratri|dussehra|dasara|durga puja|ganesh chaturthi|janmashtami|karwa chauth|dhanteras|bhai dooj|chhath|onam|pongal|ugadi|gudi padwa|akshaya tritiya|makar sankranti|baisakhi|easter";
+const OCCASION = "festivals?|tyohaa?rs?|tyoharon|occasions?";
+const FESTIVAL_HI =
+  "दिवाली|दीवाली|दीपावली|होली|ईद|राखी|रक्षाबंधन|नवरात्रि|दशहरा|छठ|धनतेरस|करवा चौथ|गणेश चतुर्थी|जन्माष्टमी|मकर संक्रांति";
+const FESTIVAL_DATE = [
+  new RegExp(`\\b(${FESTIVAL})\\b.{0,20}\\b(kab|date|tarikh|tareekh)\\b|\\b(when|what date|which day|kab|date of)\\b.{0,20}\\b(${FESTIVAL})\\b`, "i"),
+  new RegExp(`(${FESTIVAL_HI}).{0,15}(कब|तारीख)`),
+];
+const NEXT_OCCASION = [
+  new RegExp(`\\b(next|upcoming|coming up|agla|agle|agli|aane ?wala|aane ?wale)\\b.{0,30}\\b(${OCCASION})\\b|\\b(${OCCASION})\\b.{0,40}\\b(next|coming up|aane ?wala|aane ?wale|aa raha|aa rahe)\\b`, "i"),
+  /(अगल|आने वाल).{0,20}(त्योहार|त्यौहार|पर्व)/,
+];
+
 // Enough on their own: the answer is different every day or week.
 const LIVE = [
   new RegExp(`\\b(${COMMODITY})\\b.{0,25}\\b(${PRICE})\\b`, "i"),
@@ -32,6 +47,8 @@ const LIVE = [
   /\b(weather|mausam|temperature|barish|rain|aqi)\b.{0,30}\b(today|tonight|tomorrow|now|forecast|this|aaj|kal|abhi|kaisa|kaisi|hogi|hoga)\b|\b(today|tonight|tomorrow|aaj|kal|abhi)\b.{0,30}\b(weather|mausam|temperature|barish|rain|aqi)\b|\bweather (in|at|for)\b/i,
   /\b(who (just )?won|who is winning|kaun jeeta|kon jeeta|kisne jeeta|score kya)\b/i,
   /\b(kab (release|launch|aayega|aayegi|aa raha|aa rahi)|when (is|does|will) .{1,50}\b(release|releasing|launch|launching|come out|coming out))\b/i,
+  ...FESTIVAL_DATE,
+  ...NEXT_OCCASION,
   new RegExp(`\\b(who is|who's|whos|current|abhi ka|naya|new)\\b.{0,30}\\b(${OFFICE})\\b|\\b(${OFFICE})\\b.{0,20}\\b(kaun|kon) (hai|h)\\b`, "i"),
   new RegExp(`\\b(best|top|sabse (accha|acha|achha|sasta|badhiya)|budget)\\b.{0,30}\\b(${PRODUCT})\\b`, "i"),
   /मौसम|(सोन|चांदी|चाँदी|पेट्रोल|डीज़?ल|डॉलर|प्याज).{0,20}(भाव|रेट|दाम|कीमत|क़ीमत)|(आज|अभी|ताज़ा|ताजा).{0,30}(भाव|रेट|दाम|कीमत|खबर|ख़बर|समाचार|मैच|स्कोर)|(कौन|किसने) जीत|(प्रधानमंत्री|मुख्यमंत्री|राष्ट्रपति) कौन/,
@@ -103,6 +120,21 @@ function forSearch(text: string): string {
 
 const FOLLOW_UP = /^(aur|and|or|ya|what about|how about)\b/i;
 
+/** Search words for a festival question. Late in the year the next one is usually next year's,
+ *  so today's month would find the wrong date. */
+function festivalQuery(text: string, now: Date, timeZone = "UTC"): string | null {
+  const where = /^Asia\/(Kolkata|Calcutta)$/.test(timeZone) ? " India" : "";
+  if (FESTIVAL_DATE.some((r) => r.test(text))) {
+    const name = text.match(new RegExp(`\\b(${FESTIVAL})\\b`, "i"))?.[0] ?? text.match(new RegExp(FESTIVAL_HI))?.[0] ?? "";
+    const year = now.getFullYear();
+    return `${name} date${where} ${text.match(/\b20\d\d\b/)?.[0] ?? `${year} ${year + 1}`}`;
+  }
+  if (!NEXT_OCCASION.some((r) => r.test(text))) return null;
+  const month = (ahead: number) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + ahead, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  return `festivals calendar${where} ${month(0)} ${month(1)}`;
+}
+
 /** What to search for, or null when the web isn't needed. */
 export function searchPlan(
   messages: { role: string; content: string }[],
@@ -125,6 +157,8 @@ export function searchPlan(
   const site = siteIn(last);
   const text = (leansOnPrevious ? `${before.slice(0, 200)} ${last}` : last).replace(/\s+/g, " ").slice(0, 300);
   if (site || opts.always) return { query: text, site };
+  const festive = festivalQuery(text, now, opts.timeZone);
+  if (festive) return { query: festive };
   // Pin time-sensitive questions to today, or old pages win.
   const date = now.toLocaleDateString("en-GB", {
     ...(TODAY.test(text) ? { day: "numeric" as const } : {}),
