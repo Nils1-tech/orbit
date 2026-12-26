@@ -99,9 +99,9 @@ export const PRODUCTS: Product[] = [
     slug: "orbit-marketing",
     name: "Orbit Marketing",
     status: "Live",
-    tagline: "From your brand to your first ad.",
+    tagline: "A marketing head for your business.",
     blurb:
-      "Reads your brand, studies your market with real sources, and writes your ads, reel script and first week's plan.",
+      "Studies your brand, market and competitors, writes your ads, reels and monthly plan, and tells you what your results mean.",
     emoji: "📣",
     href: "/marketing",
   },

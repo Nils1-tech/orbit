@@ -6,6 +6,8 @@ import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import ChatMarkdown from "@/components/ChatMarkdown";
 import { AdsView, CopyButton, PlanView, ScriptView, saveFile } from "@/components/marketing/Results";
+import { AskView, EMPTY_ROW, ResultsForm, ReviewView, RivalsForm, RivalsView, type AskTurn, type RowInput } from "@/components/marketing/Head";
+import { learnedText, madeText, reviewText, rivalsText, type Review, type Rivals } from "@/lib/marketingHead";
 import { checkSignedIn } from "@/lib/sync";
 import { clearMarketing, loadMarketing, saveMarketing } from "@/lib/store";
 import {
@@ -28,17 +30,27 @@ export type MarketingWork = {
   plan: MarketingPlan | null;
   /** Per result: statements the owner never made, to check before posting. */
   claims: Partial<Record<Step, string[]>>;
+  rivalName: string;
+  pasted: string;
+  rivals: Rivals | null;
+  rows: RowInput[];
+  results: Review | null;
+  chat: AskTurn[];
 };
 
 const BLANK: MarketingWork = {
   business: EMPTY_BUSINESS, brief: "", page: "none", research: "", sources: [], skipped: false,
   ads: null, script: null, seconds: 30, style: REEL_STYLES[0], plan: null, claims: {},
+  rivalName: "", pasted: "", rivals: null, rows: [EMPTY_ROW], results: null, chat: [],
 };
 
 const TABS = [
   { id: "ads", label: "Ads", make: "Write my ads", about: "Three Instagram and Facebook ads, a Google Search ad and a WhatsApp message." },
   { id: "script", label: "Reel script", make: "Write my reel", about: "Scene by scene: what to shoot, what to say, what to put on screen." },
-  { id: "plan", label: "7-day plan", make: "Plan my week", about: "Where to spend the budget and what to do each day." },
+  { id: "plan", label: "Plan", make: "Plan my month", about: "Who to go after first, where to spend the budget, and what to do each day and week." },
+  { id: "rivals", label: "Competitors", make: "Study these ads", about: "See what your competitors advertise, what they leave unsaid, and what you can say instead." },
+  { id: "results", label: "Results", make: "Judge my results", about: "Ads running? Enter the numbers and Orbit tells you which to stop, change or give more money." },
+  { id: "ask", label: "Ask Orbit", make: "", about: "" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -47,7 +59,10 @@ const WAIT: Record<Step, string> = {
   research: "Searching the web and reading what it found… about 10 seconds",
   ads: "Writing and checking your ads… about 10 seconds",
   script: "Writing and checking your reel… about 10 seconds",
-  plan: "Planning your week… about 10 seconds",
+  plan: "Planning your month… about 10 seconds",
+  rivals: "Reading their ads… about 10 seconds",
+  results: "Checking your numbers… about 5 seconds",
+  ask: "Thinking…",
 };
 
 export default function MarketingStudio() {
@@ -77,7 +92,13 @@ export default function MarketingStudio() {
   }, []);
   useEffect(() => { if (signedIn && started.current) saveMarketing(work); }, [work, signedIn]);
 
-  async function run(step: Step) {
+  async function ask(question: string) {
+    const chat: AskTurn[] = [...work.chat, { role: "user", content: question }];
+    patch({ chat });
+    await run("ask", chat);
+  }
+
+  async function run(step: Step, chat: AskTurn[] = []) {
     if (busy) return;
     setBusy(step);
     setError(null);
@@ -85,7 +106,13 @@ export default function MarketingStudio() {
       const resp = await fetch("/api/marketing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step, business: b, brief: work.brief, research: work.research, seconds: work.seconds, style: work.style }),
+        body: JSON.stringify({
+          step, business: b, brief: work.brief, research: work.research, learned: learnedText(work.rivals, work.results),
+          ...(step === "script" && { seconds: work.seconds, style: work.style }),
+          ...(step === "rivals" && { pasted: work.pasted }),
+          ...(step === "results" && { rows: work.rows }),
+          ...(step === "ask" && { turns: chat.slice(-9).map(({ role, content }) => ({ role, content })), made: madeText(work.ads, work.plan) }),
+        }),
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
@@ -93,8 +120,9 @@ export default function MarketingStudio() {
         return;
       }
       // A new brief makes everything written from the old one out of date.
-      if (step === "brand") patch({ ...BLANK, business: b, seconds: work.seconds, style: work.style, brief: data.brief, page: data.page });
+      if (step === "brand") patch({ ...BLANK, business: b, seconds: work.seconds, style: work.style, rivalName: work.rivalName, pasted: work.pasted, rows: work.rows, brief: data.brief, page: data.page });
       else if (step === "research") patch({ research: data.research, sources: data.sources });
+      else if (step === "ask") setWork((w) => ({ ...w, chat: [...chat, { role: "assistant", content: data.answer, sources: data.sources }] }));
       else setWork((w) => ({ ...w, [step]: data[step], claims: { ...w.claims, [step]: data.claims ?? [] } }));
       const next = { brand: briefRef, research: researchRef }[step as "brand" | "research"];
       if (next) setTimeout(() => next.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
@@ -110,11 +138,13 @@ export default function MarketingStudio() {
     const kit = [
       part("Brand brief", work.brief),
       part("Market research", work.research && [work.research, "", "Sources", ...work.sources.map((s, i) => `[${i + 1}] ${s.title} ${s.url}`)].join("\n")),
+      work.rivals ? part("Competitor ads", rivalsText(work.rivals)) : "",
       work.ads ? part("Instagram and Facebook ads", work.ads.social.map((a, i) => `Ad ${i + 1}: ${a.angle}\n\n${socialText(a)}`).join("\n\n---\n\n")) : "",
       work.ads ? part("Google Search ad", googleText(work.ads.google)) : "",
       work.ads ? part("WhatsApp message", work.ads.whatsapp) : "",
       work.script ? part("Reel script", scriptText(work.script)) : "",
-      work.plan ? part("7-day plan", planText(work.plan, b.budget)) : "",
+      work.plan ? part("Marketing plan", planText(work.plan, b.budget)) : "",
+      work.results ? part("Results", reviewText(work.results)) : "",
     ].filter(Boolean).join("\n\n");
     saveFile(new Blob([kit], { type: "text/plain;charset=utf-8" }), `${b.name || "Orbit"} marketing kit.txt`);
   }
@@ -122,6 +152,8 @@ export default function MarketingStudio() {
   const ready = !!b.name.trim() && (!!b.sells.trim() || !!b.website.trim());
   const canMake = !!work.brief.trim() && (!!work.research || work.skipped);
   const current = TABS.find((t) => t.id === tab)!;
+  // Competitors and Results need something from the owner first.
+  const filled = tab === "rivals" ? work.pasted.trim().length >= 40 : tab === "results" ? work.rows.some((r) => Number(r.spend) > 0) : true;
   const problem = (step: Step) => error?.step === step && <p role="alert" className="mt-3 text-sm text-clay-700">{error.text}</p>;
   const goButton = (step: Step, label: string, off = false) => (
     <button type="button" onClick={() => run(step)} disabled={off || !!busy} className="btn-primary">
@@ -133,9 +165,9 @@ export default function MarketingStudio() {
     <div className="min-h-screen bg-paper">
       <Nav />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-28 sm:px-6">
-        <h1 className="max-w-2xl font-serif text-4xl leading-tight text-ink sm:text-5xl">Marketing for your business, from brand to first ad</h1>
+        <h1 className="max-w-2xl font-serif text-4xl leading-tight text-ink sm:text-5xl">A marketing head for your business</h1>
         <p className="mt-4 max-w-xl text-ink-soft">
-          Orbit reads your brand, looks up your market with real sources, then writes your ads, a reel script and a plan for the week. You check it and post it.
+          Orbit reads your brand, studies your market and competitors, writes your ads, reels and monthly plan, then tells you what your results mean and what to do next. You approve, post and spend.
         </p>
 
         <Stage n={1} title="Your business">
@@ -175,7 +207,7 @@ export default function MarketingStudio() {
                 {goButton("research", work.research ? "Research again" : "Research my market", !work.brief.trim())}
                 {!canMake && !busy && (
                   <button type="button" className="btn-ghost" onClick={() => { patch({ skipped: true }); setTimeout(() => makeRef.current?.scrollIntoView({ behavior: "smooth" }), 60); }}>
-                    Skip to ads
+                    Skip this
                   </button>
                 )}
               </div>
@@ -204,8 +236,8 @@ export default function MarketingStudio() {
         )}
 
         {canMake && (
-          <Stage n={work.research ? 4 : 3} title="Your campaign" innerRef={makeRef}>
-            <div role="tablist" aria-label="Campaign" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-paper-sunk p-1">
+          <Stage n={work.research ? 4 : 3} title="Your marketing" innerRef={makeRef}>
+            <div role="tablist" aria-label="Your marketing" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-paper-sunk p-1">
               {TABS.map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
                   className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors ${tab === t.id ? "bg-paper-raised text-ink shadow-soft" : "text-ink-soft hover:text-ink"}`}>
@@ -221,16 +253,29 @@ export default function MarketingStudio() {
                   <Field label="Style"><select className="field" value={work.style} onChange={(e) => patch({ style: e.target.value })}>{REEL_STYLES.map((s) => <option key={s}>{s}</option>)}</select></Field>
                 </div>
               )}
-              {!work[tab] && <p className="mb-4 text-sm text-ink-soft">{current.about}</p>}
-              <div className="mb-5 flex flex-wrap items-center gap-2">
+              {tab !== "ask" && !work[tab] && <p className="mb-4 max-w-2xl text-sm text-ink-soft">{current.about}</p>}
+              {tab === "rivals" && <RivalsForm name={work.rivalName} pasted={work.pasted} onName={(rivalName) => patch({ rivalName })} onPaste={(pasted) => patch({ pasted })} />}
+              {tab === "results" && <ResultsForm rows={work.rows} onChange={(rows) => patch({ rows })} />}
+              {tab === "ads" && (work.rivals || work.results) && (
+                <p className="mb-4 text-xs text-ink-faint">New ads will use what Orbit learned from {[work.rivals && "your competitors", work.results && "your results"].filter(Boolean).join(" and ")}.</p>
+              )}
+              {tab !== "ask" && <div className="mb-5 flex flex-wrap items-center gap-2">
                 {work[tab] && busy !== tab ? (
-                  <button type="button" onClick={() => run(tab)} disabled={!!busy} className="btn-outline"><RefreshCw className="h-4 w-4" /> Write again</button>
-                ) : goButton(tab, current.make)}
-                {(work.ads || work.script || work.plan) && (
+                  <button type="button" onClick={() => run(tab)} disabled={!!busy || !filled} className="btn-outline"><RefreshCw className="h-4 w-4" /> {tab === "rivals" || tab === "results" ? "Check again" : "Write again"}</button>
+                ) : goButton(tab, current.make, !filled)}
+                {(tab === "rivals" || tab === "results") && work[tab] && !busy && (
+                  <button type="button" className="btn-primary" onClick={() => { setTab("ads"); run("ads"); }}>Write ads from this <ArrowRight className="h-4 w-4" /></button>
+                )}
+                {(work.ads || work.script || work.plan || work.rivals || work.results) && (
                   <button type="button" onClick={downloadKit} className="btn-ghost"><Download className="h-4 w-4" /> Download everything</button>
                 )}
-              </div>
-              {problem(tab)}
+              </div>}
+              {tab !== "ask" && problem(tab)}
+              {tab === "ask" && (
+                <AskView chat={work.chat} language={b.language} waiting={busy === "ask"} locked={!!busy} problem={error?.step === "ask" ? error.text : ""} onAsk={ask} onRetry={() => run("ask", work.chat)} />
+              )}
+              {tab === "rivals" && work.rivals && <RivalsView rivals={work.rivals} />}
+              {tab === "results" && work.results && <ReviewView review={work.results} />}
               {tab === "ads" && work.ads && <AdsView ads={work.ads} business={b} brief={work.brief} found={work.claims.ads ?? []} />}
               {tab === "script" && work.script && <ScriptView script={work.script} seconds={work.seconds} business={b} brief={work.brief} found={work.claims.script ?? []} />}
               {tab === "plan" && work.plan && <PlanView plan={work.plan} business={b} brief={work.brief} found={work.claims.plan ?? []} />}
@@ -240,7 +285,7 @@ export default function MarketingStudio() {
 
         <div className="mt-14 max-w-2xl space-y-2 text-xs leading-relaxed text-ink-faint">
           <p>
-            Orbit writes the campaign; it doesn&apos;t post or spend money for you. AI can be wrong, so check every fact and price before you publish. Your details go to AI, web search and image services to do this work.
+            Orbit advises and writes; it doesn&apos;t post, spend money or see your ad accounts. AI can be wrong, so check every fact and price before you publish. Your details, and whatever you paste, go to AI, web search and image services to do this work.
           </p>
           <p>
             {signedIn ? "Saved on this device while you're signed in." : signedIn === false ? "Nothing is saved: download your kit before you close this page, or sign in to keep it on this device." : "Download your kit before you close this page."}

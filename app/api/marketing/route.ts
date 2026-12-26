@@ -1,20 +1,24 @@
 import { MARKETING_PATIENCE, MARKETING_ROUTES, type Route } from "@/lib/models";
 import { anyProviderConfigured, openChatStream, type ChatMsg } from "@/lib/gateway";
-import { publicUrl, readPage, searchConfigured, toCitations, webSearch, type SearchResult } from "@/lib/search";
+import { groundingBlock, nothingFoundNote, publicUrl, readPage, searchConfigured, toCitations, webSearch, type SearchResult } from "@/lib/search";
+import { isDrafting, searchPlan } from "@/lib/freshness";
 import { callerTimeZone, clientIp, makeThrottle } from "@/lib/request";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { METERED } from "@/lib/plans";
-import { mostlyIn, strayScript } from "@/lib/language";
+import { mostlyIn, replyNotes, strayScript } from "@/lib/language";
 import {
-  GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, adsCopy, claimsIn, googleReady, parseAds, parseBrief, parseClaims,
+  GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, adsCopy, claimsIn, factsOf, googleReady, parseAds, parseBrief, parseClaims,
   parsePlan, parseScript, planCopy, scriptCopy, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
-import { adsPrompt, brandPrompt, checkPrompt, planPrompt, researchPrompt, scriptPrompt } from "@/lib/marketingPrompts";
+import { judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
+import {
+  adsPrompt, askSystem, brandPrompt, checkPrompt, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
+} from "@/lib/marketingPrompts";
 
-/* Orbit Marketing: one small job per request (read the brand, study the market, write ads,
-   a reel script or a week's plan), so each fits the free models' per-minute limits. */
+/* Orbit Marketing: one small job per request (read the brand, study the market or competitors'
+   ads, write ads, a reel or a plan, review results, answer a question), so each fits the free models' per-minute limits. */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,11 +47,11 @@ function readBusiness(v: unknown): Business {
 /** Ask for one complete answer. If a model replies with something `read` can't use, the next
  *  model gets a turn; `read` may accept less on the last try. */
 async function complete<T>(
-  prompt: { system: string; user: string },
+  prompt: { system: string; user: string; before?: Turn[] },
   read: (raw: string, lastTry: boolean) => T | null,
   deadline: number,
 ): Promise<T | null> {
-  const messages: ChatMsg[] = [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }];
+  const messages: ChatMsg[] = [{ role: "system", content: prompt.system }, ...(prompt.before ?? []), { role: "user", content: prompt.user }];
   let routes: Route[] = MARKETING_ROUTES;
   for (let tries = 0; tries < 3 && routes.length && Date.now() < deadline; tries++) {
     const opened = await openChatStream(routes, messages, { patience: MARKETING_PATIENCE, deadline });
@@ -66,7 +70,7 @@ async function complete<T>(
     }
     routes = routes.filter((r) => r !== opened.route);
     const lastTry = !routes.length || tries === 2 || Date.now() > deadline - 12_000;
-    const value = !lastTry && strayScript(raw, prompt.user) ? null : read(raw, lastTry);
+    const value = !lastTry && strayScript(raw, `${prompt.system}\n${prompt.user}`) ? null : read(raw, lastTry);
     if (value) return value;
     console.warn(`[orbit] marketing: unusable reply (${raw.length} chars), trying another model`);
   }
@@ -81,7 +85,7 @@ export async function POST(req: Request) {
   let body: Record<string, unknown>;
   try {
     const raw = await req.text();
-    if (raw.length > 20_000) return fail(400, "That's too much text to send at once.");
+    if (raw.length > 40_000) return fail(400, "That's too much text to send at once.");
     body = JSON.parse(raw) as Record<string, unknown>;
     if (!body || typeof body !== "object") return fail(400, "Invalid request.");
   } catch {
@@ -92,6 +96,7 @@ export async function POST(req: Request) {
   const b = readBusiness(body.business);
   const brief = text(body.brief, 3_000);
   const research = text(body.research, 3_500);
+  const learned = text(body.learned, 3_000);
   if (!b.name) return fail(400, "Add your business name first.");
   if (step === "brand" ? !b.sells && !b.website : !brief) return fail(400, "Tell Orbit what you sell, or add your website.");
   if (!anyProviderConfigured()) return fail(503, "Orbit isn't connected to an AI model on this server yet, so it can't write this.");
@@ -150,7 +155,7 @@ export async function POST(req: Request) {
 
   if (step === "ads") {
     const made = await complete<AdPack>(
-      adsPrompt(b, brief, research),
+      adsPrompt(b, brief, research, learned),
       (raw, lastTry) => {
         const pack = parseAds(raw);
         return pack && (lastTry || (pack.social.length >= 3 && googleReady(pack))) ? pack : null;
@@ -164,7 +169,7 @@ export async function POST(req: Request) {
     const seconds = REEL_LENGTHS.find((n) => n === Number(body.seconds)) ?? 30;
     const style = REEL_STYLES.find((s) => s === body.style) ?? REEL_STYLES[0];
     const made = await complete(
-      scriptPrompt(b, brief, research, seconds, style),
+      scriptPrompt(b, brief, research, seconds, style, learned),
       (raw, lastTry) => {
         const s = parseScript(raw);
         return s && (lastTry || scriptFits(s, seconds)) ? s : null;
@@ -176,14 +181,67 @@ export async function POST(req: Request) {
 
   if (step === "plan") {
     const made = await complete(
-      planPrompt(b, brief, research),
+      planPrompt(b, brief, research, learned),
       (raw, lastTry) => {
         const p = parsePlan(raw);
-        return p && (lastTry || (p.split.length >= 2 && p.days.length === 7 && p.measure.length >= 2 && mostlyIn(p.days.map((d) => d.task).join("\n"), b.language))) ? p : null;
+        return p && (lastTry || (p.split.length >= 2 && p.days.length === 7 && p.measure.length >= 2 && !!p.focus && p.weeks?.length === 3 && mostlyIn([...p.days.map((d) => d.task), ...p.weeks.map((w) => w.work)].join("\n"), b.language))) ? p : null;
       },
       deadline,
     );
     return made ? reply(200, { plan: made, claims: await claims(planCopy(made)) }) : busy();
+  }
+
+  if (step === "rivals") {
+    const pasted = text(body.pasted, 9_000);
+    if (pasted.length < 40) return fail(400, "Paste the text of at least one competitor ad first.");
+    const made = await complete(
+      rivalsPrompt(b, brief, pasted),
+      (raw, lastTry) => {
+        const r = parseRivals(raw, pasted);
+        return r && (lastTry || (r.ads.length > 0 && r.gaps.length > 0 && r.ideas.length >= 2)) ? r : null;
+      },
+      deadline,
+    );
+    if (made && !made.ads.length) return fail(422, "Orbit couldn't find any ads in that text. Copy the ad's own words, not just the page name.");
+    return made ? reply(200, { rivals: made }) : busy();
+  }
+
+  if (step === "results") {
+    const rows = readRows(body.rows);
+    if (!rows.length) return fail(400, "Fill in at least one ad with how much you spent on it.");
+    const judged = judge(rows);
+    const table = resultsTable(judged);
+    // Prices and the budget are fair to mention; any other large figure would be made up.
+    const allowed = [table, factsOf(b, brief), b.budget, learned].join("\n");
+    const made = await complete(
+      resultsPrompt(b, brief, table, learned),
+      (raw, lastTry) => {
+        const r = parseReview(raw, allowed);
+        return r && (lastTry || (r.next.length >= 3 && !madeUpFigures(raw, allowed).length && mostlyIn([r.summary, ...r.next].join("\n"), b.language))) ? r : null;
+      },
+      deadline,
+    );
+    return made ? reply(200, { results: { ...judged, ...made } }) : busy();
+  }
+
+  if (step === "ask") {
+    const turns: Turn[] = (Array.isArray(body.turns) ? body.turns : []).slice(-9)
+      .map((t) => ({ role: t?.role === "assistant" ? "assistant" as const : "user" as const, content: text(t?.content, 2_500) }))
+      .filter((t) => t.content);
+    const question = turns.at(-1);
+    if (question?.role !== "user") return fail(400, "Type a question first.");
+    // Search only when the answer changes over time, and within the same small allowance.
+    const timeZone = callerTimeZone(req);
+    const look = searchConfigured() ? searchPlan(turns, { always: false, timeZone }) : null;
+    const found = look && !tooManyLookups(ip) ? await webSearch(look.query, { maxResults: 4, site: look.site }) : [];
+    const notes = (look ? (found.length ? groundingBlock(look.query, found) : nothingFoundNote(look.site)) : "") +
+      replyNotes(question.content, { timeZone, searched: !!look, drafting: isDrafting(question.content) });
+    const made = await complete(
+      { system: askSystem(b, brief, research, learned, text(body.made, 3_000), notes), user: question.content, before: turns.slice(0, -1) },
+      (raw) => raw.trim() || null,
+      deadline,
+    );
+    return made ? reply(200, { answer: made, sources: toCitations(found) }) : busy();
   }
 
   return fail(400, "Unknown step.");

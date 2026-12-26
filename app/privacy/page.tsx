@@ -63,7 +63,7 @@ export default function PrivacyPage() {
       <p>
         Web search sends your question to a search provider. It runs for every message in Research mode, and in
         Everyday mode only when a question needs current information, such as prices, weather or news. In Orbit
-        Marketing, it reads the web page you give and searches for your type of business and your area.
+        Marketing, it reads the web page you give, searches for your type of business and your area, and may search when you ask it a question. The ads and results you paste there go only to the AI models.
       </p>
 
       <h2>4. Storage, sync &amp; hosting</h2>

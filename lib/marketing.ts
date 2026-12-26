@@ -30,14 +30,19 @@ export const EMPTY_BUSINESS: Business = {
   name: "", website: "", sells: "", customers: "", place: "", goal: GOALS[0], offer: "", budget: 0, language: "hinglish",
 };
 
-export type Step = "brand" | "research" | "ads" | "script" | "plan";
+export type Step = "brand" | "research" | "rivals" | "ads" | "script" | "plan" | "results" | "ask";
 
 export type SocialAd = { angle: string; primary: string; headline: string; description: string; cta: string; image: string };
 export type AdPack = { social: SocialAd[]; google: { headlines: string[]; descriptions: string[] }; whatsapp: string };
 export type Scene = { seconds: number; show: string; say: string; text: string };
 export type ReelScript = { hooks: string[]; scenes: Scene[]; caption: string; hashtags: string[] };
 export type PlanSplit = { channel: string; percent: number; why: string };
-export type MarketingPlan = { split: PlanSplit[]; days: { day: number; task: string; post: string }[]; measure: string[] };
+/** `offer` is a suggestion for the owner to decide on. It never goes into the ads by itself. */
+export type PlanFocus = { customer: string; message: string; offer: string };
+export type MarketingPlan = {
+  split: PlanSplit[]; days: { day: number; task: string; post: string }[]; measure: string[];
+  focus?: PlanFocus | null; weeks?: { goal: string; work: string }[];
+};
 
 /** Google rejects responsive search ads over these lengths, or with fewer than the minimums. */
 export const GOOGLE_LIMITS = { headline: 30, description: 90, minHeadlines: 3, minDescriptions: 2 };
@@ -46,10 +51,10 @@ export const chars = (s: string) => [...s].length;
 
 /* ---------- Reading what a model sent back ---------- */
 
-const str = (v: unknown, max = 1200) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").trim().slice(0, max);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
-const unique = (a: string[]) => [...new Set(a.filter(Boolean))];
+export const str = (v: unknown, max = 1200) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").trim().slice(0, max);
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+export const unique = (a: string[]) => [...new Set(a.filter(Boolean))];
 
 /** The JSON object in a reply, even with code fences, chatter or trailing commas around it. */
 export function readJson(text: string): Record<string, unknown> | null {
@@ -124,7 +129,10 @@ export function parsePlan(text: string): MarketingPlan | null {
   const raw = list(j.split).map(obj).map((s) => ({ channel: str(s.channel, 80), percent: Number(s.percent) || 0, why: str(s.why, 300) }))
     .filter((s) => s.channel && s.percent > 0).slice(0, 5);
   const days = list(j.days).map(obj).map((d, i) => ({ day: i + 1, task: str(d.task, 400), post: str(d.post, 600) })).filter((d) => d.task).slice(0, 7);
-  return days.length >= 5 ? { split: toHundred(raw), days, measure: unique(list(j.measure).map((m) => str(m, 240))).slice(0, 5) } : null;
+  const f = obj(j.focus);
+  const focus = str(f.customer) && str(f.message) ? { customer: str(f.customer, 300), message: str(f.message, 300), offer: str(f.offer, 300) } : null;
+  const weeks = list(j.weeks).map(obj).map((w) => ({ goal: str(w.goal, 200), work: str(w.work, 400) })).filter((w) => w.goal && w.work).slice(0, 3);
+  return days.length >= 5 ? { split: toHundred(raw), days, measure: unique(list(j.measure).map((m) => str(m, 240))).slice(0, 5), focus, weeks } : null;
 }
 
 /** Whole percentages that add up to exactly 100. */
@@ -143,7 +151,6 @@ export function splitAmounts(split: PlanSplit[], budget: number): number[] {
   return amounts;
 }
 
-/** Roughly how long a voiceover takes, at an easy 2.4 words a second. */
 /** Does the script fill the time it was asked for: scenes add up, and enough is said but not too much? */
 export function scriptFits(s: ReelScript, seconds: number): boolean {
   const total = s.scenes.reduce((n, x) => n + x.seconds, 0);
@@ -151,14 +158,15 @@ export function scriptFits(s: ReelScript, seconds: number): boolean {
   return Math.abs(total - seconds) <= 2 && voice >= seconds * 0.55 && voice <= seconds * 1.15 && s.hooks.length >= 2;
 }
 
+/** Roughly how long a voiceover takes, at an easy 2.4 words a second. */
 export const spokenSeconds = (text: string) => Math.round((text.trim().match(/\S+/g)?.length ?? 0) / 2.4);
 
 /* ---------- Claims the owner never gave us ---------- */
 
 const PROMISES =
   /(?<![\p{L}\p{M}])(free|muft|discount|chhoot|sale|cashback|refund|returns?|cash on delivery|cod|(?:home |free |same[- ]day )?delivery|online|hygien(?:e|ic)|organic|natural|pure|shuddh|handmade|sugar[- ]free|preservatives?|guaranteed?|warranty|certified|award[- ]winning|no\.? ?1|number one|lowest price|sabse sast[aei]|limited (?:time|stock|offer|seats?|edition)|seemit|last chance|doctor[- ]recommended|clinically|डिलीवरी|ऑनलाइन|शुद्ध|मुफ़्त|मुफ्त|फ्री|छूट|डिस्काउंट|गारंटी|वारंटी|सीमित|सबसे सस्त[ाेी])(?![\p{L}\p{M}])/giu;
-const NUMBER = /(?:₹|rs\.? ?|\$)?\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:%|\+|k\b|lakh|star|off)?/giu;
-const digits = (s: string) => s.replace(/[^\d.]/g, "").replace(/\.0*$/, "");
+export const NUMBER = /(?:₹|rs\.? ?|\$)?\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:%|\+|k\b|lakh|star|off)?/giu;
+export const digits = (s: string) => s.replace(/[^\d.]/g, "").replace(/\.0*$/, "");
 
 /** Figures and promises in the copy that appear nowhere in what the owner told us, so they
  *  can check them before paying to advertise them. Blanks like [price] are not claims. */
@@ -175,7 +183,7 @@ export function unprovenClaims(copy: string, facts: string): string[] {
   return unique([...numbers, ...promises.map((p) => p.toLowerCase())]).slice(0, 8);
 }
 
-const flat = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+export const flat = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** The claims that really appear in this copy, word for word. The second AI pass that finds
  *  them can misquote, and a warning about words that aren't there helps nobody. */
@@ -196,7 +204,7 @@ export function parseClaims(text: string): string[] | null {
 export const adsCopy = (a: AdPack) =>
   [...a.social.flatMap((x) => [x.primary, x.headline, x.description]), ...a.google.headlines, ...a.google.descriptions, a.whatsapp].join("\n");
 export const scriptCopy = (s: ReelScript) => [...s.hooks, ...s.scenes.flatMap((x) => [x.say, x.text]), s.caption].join("\n");
-export const planCopy = (p: MarketingPlan) => p.days.map((d) => d.post).filter(Boolean).join("\n");
+export const planCopy = (p: MarketingPlan) => [p.focus?.message, ...p.days.map((d) => d.post)].filter(Boolean).join("\n");
 
 /** The brief without its "Missing" line, which lists what we don't know: it proves nothing,
  *  and models paste it into the ads. */
@@ -222,8 +230,10 @@ export function scriptText(s: ReelScript): string {
 export function planText(p: MarketingPlan, budget: number): string {
   const amounts = splitAmounts(p.split, budget);
   return [
+    ...(p.focus ? ["Who to win first", p.focus.customer, "", "The one message", p.focus.message, ...(p.focus.offer ? ["", "An offer to consider (your decision)", p.focus.offer] : []), ""] : []),
     "Budget split", ...p.split.map((s, i) => `${s.channel}: ${s.percent}%${budget ? ` (${amounts[i].toLocaleString("en-IN")})` : ""}. ${s.why}`),
     "", ...p.days.flatMap((d) => [`Day ${d.day}: ${d.task}`, ...(d.post ? [`Post: ${d.post}`] : []), ""]),
+    ...(p.weeks ?? []).flatMap((w, i) => [`Week ${i + 2}: ${w.goal}`, w.work, ""]),
     "What to check", ...p.measure.map((m) => `- ${m}`),
   ].join("\n");
 }

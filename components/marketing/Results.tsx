@@ -1,6 +1,6 @@
 "use client";
 
-/* The pieces Orbit Marketing produces: ad cards, search ads, reel script and week plan. */
+/* What Orbit Marketing writes: ad cards, search ads, reel script and the month's plan. */
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Download, ImageIcon, Loader2, RefreshCw } from "lucide-react";
@@ -290,6 +290,13 @@ export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan
   const amounts = splitAmounts(plan.split, budget);
   return (
     <div className="space-y-5">
+      {plan.focus && (
+        <div className="grid gap-5 md:grid-cols-2">
+          <Box title="Who to win first"><p>{plan.focus.customer}</p></Box>
+          <Box title="The one message"><p className="text-base text-ink">{plan.focus.message}</p></Box>
+          {plan.focus.offer && <div className="md:col-span-2"><Box title="An offer to consider"><p>{plan.focus.offer}</p><p className="mt-1.5 text-xs text-ink-faint">Your decision. Orbit won&apos;t put it in your ads until you add it to “Any offer running?”.</p></Box></div>}
+        </div>
+      )}
       {plan.split.length > 0 && (
         <Box title={budget ? `Where to put your ${budget.toLocaleString("en-IN")} a month` : "How to split your ad budget"}>
           <ul className="space-y-4">
@@ -320,12 +327,24 @@ export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan
         </ol>
         <CheckFirst copy={planCopy(plan)} facts={factsOf(business, brief)} found={found} />
       </Box>
+      {!!plan.weeks?.length && (
+        <Box title="The rest of the month">
+          <ol className="divide-y divide-line">
+            {plan.weeks.map((w, i) => (
+              <li key={i} className="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[4.5rem_1fr]">
+                <span className="text-xs font-semibold text-clay-600">Week {i + 2}</span>
+                <div><p className="font-medium text-ink">{w.goal}</p><p className="mt-1">{w.work}</p></div>
+              </li>
+            ))}
+          </ol>
+        </Box>
+      )}
       <Box title="How to tell if it's working"><ul className="list-disc space-y-1.5 pl-5">{plan.measure.map((m) => <li key={m}>{m}</li>)}</ul></Box>
     </div>
   );
 }
 
-function Box({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Box({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="card p-5">
       <div className="flex items-center justify-between gap-3">
