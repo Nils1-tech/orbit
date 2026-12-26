@@ -1,0 +1,60 @@
+/* What language is the person writing in? Models answer Hinglish (Hindi in Roman letters)
+   in English or Devanagari unless told exactly what to do, so we detect it here, without
+   a model call, and say so in the prompt. Everything else follows the user's own message. */
+
+// Words that are clearly Hinglish on their own.
+const STRONG = new Set(
+  ("kya kyu kyun kyon hai hain kaise kaisa kaisi mujhe mujhko mera meri tumhara tumhe aap aapka apka " +
+    "nahi nahin nhi karo karu karna karke karta karti karte raha rahi rahe hoga hogi hota hoti hote " +
+    "batao bataye batana samjhao samjhana samajh chahiye kaun kaunsa konsa kahan kitna kitne kitni " +
+    "lekin matlab wala wali wale yaar bhai accha acha theek thik abhi aaj bahut bohot thoda thora kuch " +
+    "isko usko iska uska iske uske yeh woh koi liye mein hoon jaise bhi likho dikhao dedo sakta sakte sakti").split(" "),
+);
+// Common in Hinglish, but also words in other languages: they only add weight.
+const WEAK = new Set("ka ki ke ko se me ho hu hum tum tha thi the ye wo aur kal sab kar toh to ab na par pe mere".split(" "));
+
+export type ReplyLanguage = "hindi" | "hinglish" | "same";
+
+export function detectLanguage(text: string): ReplyLanguage {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const devanagari = text.match(/\p{Script=Devanagari}/gu)?.length ?? 0;
+  if (letters > 0 && devanagari / letters > 0.3) return "hindi";
+
+  // Look at the start, the end and the last line: a question often sits around a long
+  // pasted passage, or below one of our own English task templates.
+  const wordsIn = (s: string) => s.toLowerCase().match(/[a-z]+/g) ?? [];
+  const words = wordsIn(text);
+  const lastLine = wordsIn(text.trim().split("\n").pop() ?? "").slice(-15);
+  return [words.slice(0, 15), words.slice(-15), lastLine].some((part) => {
+    const strong = part.filter((w) => STRONG.has(w)).length;
+    const weak = part.filter((w) => WEAK.has(w)).length;
+    return strong > 0 && (strong + weak) / part.length >= 0.25;
+  })
+    ? "hinglish"
+    : "same";
+}
+
+const LANGUAGE_NOTE: Record<ReplyLanguage, string> = {
+  hinglish:
+    "The user is writing in Hinglish: Hindi in Roman letters. Reply in Hinglish too, in Roman letters only, " +
+    "with no Devanagari and no full-English paragraphs. Use everyday spoken Hindi, not bookish words, and keep " +
+    'common English words (interview, tax, phone, plan) in English. It should sound like this: "Tension mat lo, ' +
+    'interview se pehle ghabrahat normal hai. Aaj raat bas do kaam karo: apna intro teen baar bolkar practice ' +
+    'karo, aur company ke baare mein 10 minute padh lo."',
+  hindi:
+    "The user is writing in Hindi. Reply in simple, everyday spoken Hindi in Devanagari, not bookish Hindi. " +
+    "Common English words are fine where people normally use them.",
+  same: "Reply in the language and script of the user's latest message.",
+};
+
+/** The last lines of every system prompt: today's date and the language to reply in. */
+export function replyNotes(lastUser: string, now = new Date()): string {
+  const today = now.toLocaleDateString("en-GB", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  });
+  return (
+    `\n\nToday is ${today}. What you learned in training may be older than that; if the answer depends on ` +
+    `recent facts such as prices, news or versions, say that it may have changed.\n` +
+    `${LANGUAGE_NOTE[detectLanguage(lastUser)]} If they ask for a different language, use that one.`
+  );
+}

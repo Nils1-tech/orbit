@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { getMode, personalizationBlock } from "@/lib/modes";
 import { getEffort, DEFAULT_EFFORT, codeRoutes } from "@/lib/models";
 import { openChatStream, streamMock, anyProviderConfigured, type ChatMsg } from "@/lib/gateway";
+import { replyNotes } from "@/lib/language";
 import { instantReply } from "@/lib/router";
 import { trimHistory, STYLE_VERBOSE, type WireMsg } from "@/lib/context";
 import { messagesTokens } from "@/lib/tokens";
@@ -161,8 +162,11 @@ export async function POST(req: NextRequest) {
   // Sanitised + length-capped inside personalizationBlock; "" when nothing is set.
   const personal = personalizationBlock(body.profile);
 
+  // Today's date and the language to answer in. Goes last, where models follow it best.
+  const notes = replyNotes(lastUser);
+
   // --- Natural length by default (persona governs it); only nudge on Expand ---
-  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + groundNote;
+  const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + groundNote + notes;
   const chatMessages: ChatMsg[] = [
     { role: "system", content: systemText },
     ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -182,7 +186,7 @@ export async function POST(req: NextRequest) {
   // just the conversation so the user still gets an answer (real sources still shown).
   if (opened.kind === "error" && groundNote) {
     const plain: ChatMsg[] = [
-      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal },
+      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + notes },
       ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
     const retry = await openChatStream(routes, plain, openOpts);

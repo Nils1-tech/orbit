@@ -249,7 +249,7 @@ export type EffortTier = {
 /* Models checked against each provider's live list on 26 Dec 2026 (GET /api/models shows the
    current one). Providers retire ids often: when a level feels slow or weak, look at the
    X-Orbit-Attempts header on /api/chat, then update the ids here.
-   Every level ends on a different provider from the one it starts with. */
+   Every level spans at least two providers, so one outage or rate limit never silences it. */
 const GPT_OSS_120B = (effort: "low" | "medium" | "high", maxTokens?: number): Route => ({
   provider: "groq",
   model: "openai/gpt-oss-120b",
@@ -266,47 +266,52 @@ const GEMINI_FLASH: Route = {
   model: "gemini-3.8-flash",
   extra: { reasoning_effort: "low" },
 };
-const NEMOTRON_ULTRA = (thinking: boolean): Route => ({
-  provider: "nvidia",
-  model: "nvidia/nemotron-3-ultra-550b-a55b",
-  extra: thinking
-    ? { chat_template_kwargs: { enable_thinking: true }, reasoning_budget: 4096 }
-    : { chat_template_kwargs: { enable_thinking: false } },
-  maxTokens: thinking ? 8192 : 4096,
-});
-const KIMI_PRO: Route = { provider: "nvidia", model: "moonshotai/kimi-k3.1-pro", maxTokens: 8192 };
+const GPT_OSS_20B: Route = {
+  provider: "groq",
+  model: "openai/gpt-oss-20b",
+  extra: { reasoning_effort: "low" },
+};
+const nvidia = (model: string): Route => ({ provider: "nvidia", model, maxTokens: 6144 });
 
 export const EFFORT_TIERS: EffortTier[] = [
   {
     id: "quick",
     name: "Quick",
     blurb: "Fast & light — everyday questions and quick drafts. Uses the fewest tokens.",
-    routes: [
-      QWEN_FAST,
-      { provider: "groq", model: "openai/gpt-oss-20b", extra: { reasoning_effort: "low" } },
-      GEMINI_FLASH,
-    ],
+    routes: [QWEN_FAST, GPT_OSS_20B, GEMINI_FLASH],
     patience: { aliveMs: 5_000, answerMs: 8_000 },
   },
   {
     id: "balanced",
     name: "Balanced",
     blurb: "A strong all-rounder for most tasks — the best default.",
-    routes: [GPT_OSS_120B("low"), QWEN_FAST, GEMINI_FLASH],
+    routes: [GPT_OSS_120B("low"), QWEN_FAST, GPT_OSS_20B, GEMINI_FLASH],
     patience: { aliveMs: 6_000, answerMs: 10_000 },
   },
   {
     id: "smart",
     name: "Smart",
     blurb: "A bigger model for harder questions, writing and analysis.",
-    routes: [NEMOTRON_ULTRA(false), KIMI_PRO, GPT_OSS_120B("medium", 4096), GEMINI_FLASH],
+    routes: [
+      nvidia("z-ai/glm-5.3-flash"),
+      nvidia("minimaxai/minimax-m3.1-flash"),
+      GEMINI_FLASH,
+      GPT_OSS_120B("medium", 3072),
+      QWEN_FAST,
+    ],
     patience: { aliveMs: 8_000, answerMs: 18_000 },
   },
   {
     id: "max",
     name: "Max",
     blurb: "Deepest reasoning — coding, maths and tricky problems. Slower, costs the most.",
-    routes: [NEMOTRON_ULTRA(true), KIMI_PRO, GPT_OSS_120B("high", 4096), GEMINI_FLASH],
+    routes: [
+      nvidia("stepfun-ai/step-5-preview"),
+      nvidia("nvidia/nemotron-3.5-super-vl-120b-a12b"),
+      GPT_OSS_120B("high", 4096),
+      GEMINI_FLASH,
+      QWEN_FAST,
+    ],
     patience: { aliveMs: 10_000, answerMs: 30_000 },
   },
 ];
@@ -315,7 +320,7 @@ export const EFFORT_TIERS: EffortTier[] = [
    with the strongest models available, so they keep their own order. */
 export function codeRoutes(tier: EffortTier): Route[] {
   if (tier.id === "smart" || tier.id === "max") return tier.routes;
-  return [GPT_OSS_120B("medium", 4096), ...tier.routes];
+  return [GPT_OSS_120B("medium", 3072), ...tier.routes];
 }
 
 export const DEFAULT_EFFORT: EffortId = "balanced";
