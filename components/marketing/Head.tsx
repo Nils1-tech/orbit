@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Loader2, Plus, Send, X } from "lucide-react";
 import ChatMarkdown from "@/components/ChatMarkdown";
 import { Box, CopyButton } from "@/components/marketing/Results";
-import { VERDICTS, money, reviewText, rivalsText, type Review, type Rivals, type Turn, type Verdict } from "@/lib/marketingHead";
+import { VERDICTS, changeText, money, reviewText, rivalsText, shortDate, type Review, type Rivals, type Turn, type Verdict } from "@/lib/marketingHead";
 import type { LanguageId } from "@/lib/marketing";
 import type { Citation } from "@/lib/types";
 
@@ -89,11 +89,11 @@ const COLUMNS = [
   { key: "results", label: "Orders or leads" }, { key: "sales", label: "Sales from it" },
 ] as const;
 
-export function ResultsForm({ rows, onChange }: { rows: RowInput[]; onChange: (rows: RowInput[]) => void }) {
+export function ResultsForm({ rows, keep, onChange, onKeep }: { rows: RowInput[]; keep: string; onChange: (rows: RowInput[]) => void; onKeep: (v: string) => void }) {
   const set = (i: number, fields: Partial<RowInput>) => onChange(rows.map((r, k) => (k === i ? { ...r, ...fields } : r)));
   return (
     <div className="card mb-4 p-5 text-sm sm:p-6">
-      <p className="text-ink-soft">Copy these numbers from Ads Manager or Google Ads, one line per ad. Leave out what you don&apos;t know.</p>
+      <p className="text-ink-soft">Copy these numbers from Ads Manager or Google Ads, one line per ad. Use the same stretch of time each time you check, such as the last 7 days. Leave out what you don&apos;t know.</p>
       <div className="mt-4 space-y-5">
         {rows.map((r, i) => (
           <fieldset key={i} className="grid grid-cols-2 gap-3 border-t border-line pt-4 first:border-0 first:pt-0 md:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto] md:items-end">
@@ -111,22 +111,29 @@ export function ResultsForm({ rows, onChange }: { rows: RowInput[]; onChange: (r
         ))}
       </div>
       {rows.length < 8 && <button type="button" className="btn-ghost mt-3" onClick={() => onChange([...rows, EMPTY_ROW])}><Plus className="h-4 w-4" /> Add another ad</button>}
+      <label className="mt-5 block border-t border-line pt-4">
+        <span className="mb-1 block font-medium text-ink">How much do you keep from one order?</span>
+        <input className="field sm:max-w-xs" type="number" inputMode="decimal" min={0} value={keep} onChange={(e) => onKeep(e.target.value)} />
+        <span className="mt-1.5 block text-xs text-ink-faint">Price minus what the product, packing and delivery cost you. With it, Orbit can tell a loss from a profit. If you count leads, divide it by how many leads make one sale.</span>
+      </label>
     </div>
   );
 }
 
 const TONE: Record<Verdict, string> = {
   early: "bg-paper-sunk text-ink-soft", more: "bg-sage-100 text-sage-700", keep: "bg-sky-100 text-sky-700",
-  change: "bg-clay-100 text-clay-700", stop: "bg-clay-600 text-white",
+  change: "bg-clay-100 text-clay-700", loss: "bg-clay-600 text-white", stop: "bg-clay-600 text-white",
 };
 
-export function ReviewView({ review }: { review: Review }) {
-  const { rows, total } = review;
+export function ReviewView({ review, kept }: { review: Review; kept: boolean }) {
+  const { rows, total, since } = review;
+  const tired = since?.changes.filter((c) => c.name !== "All ads" && c.change >= 30) ?? [];
   const shown = [...new Set(rows.map((r) => r.verdict))];
   const cell = (n: number | null, digits?: number) => (n === null || n === 0 ? "–" : digits ? n.toFixed(digits) : money(n));
   const numbers = (r: Omit<Review["rows"][number], "verdict">) => (
     <>
       <td>{cell(r.spend)}</td><td>{r.results}</td><td>{cell(r.perResult)}</td><td>{cell(r.perClick)}</td><td>{cell(r.back, 1)}</td>
+      {!!review.keep && <td className={(r.profit ?? 0) < 0 ? "font-medium text-clay-700" : ""}>{(r.profit ?? 0) < 0 ? `−${money(-r.profit!)}` : money(r.profit ?? 0)}</td>}
     </>
   );
   return (
@@ -135,7 +142,7 @@ export function ReviewView({ review }: { review: Review }) {
         <p className="text-base text-ink">{review.summary}</p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[36rem] text-right tabular-nums [&_td]:py-2.5 [&_td]:pl-4 [&_th]:pb-2 [&_th]:pl-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-ink-faint">
-            <thead><tr><th className="!pl-0 text-left">Ad</th><th>Spent</th><th>Orders or leads</th><th>Cost of each</th><th>Cost per click</th><th>Sales per 1 spent</th><th className="text-left">What to do</th></tr></thead>
+            <thead><tr><th className="!pl-0 text-left">Ad</th><th>Spent</th><th>Orders or leads</th><th>Cost of each</th><th>Cost per click</th><th>Sales per 1 spent</th>{!!review.keep && <th>Left after ad cost</th>}<th className="text-left">What to do</th></tr></thead>
             <tbody className="divide-y divide-line border-t border-line text-ink">
               {rows.map((r, i) => (
                 <tr key={i}><td className="!pl-0 text-left font-medium">{r.name}</td>{numbers(r)}
@@ -147,17 +154,24 @@ export function ReviewView({ review }: { review: Review }) {
         </div>
         <ul className="mt-3 space-y-1 text-xs text-ink-faint">{shown.map((v) => <li key={v}><span className="font-medium text-ink-soft">{VERDICTS[v].label}:</span> {VERDICTS[v].means}</li>)}</ul>
       </Box>
+      {since && (
+        <Box title={`Since ${shortDate(since.date)}`}>
+          <ul className="space-y-1.5 text-ink">{since.changes.map((c) => <li key={c.name}>{changeText(c)}</li>)}</ul>
+          {tired.length > 0 && <p className="mt-3">When the same ad gets this much costlier, people have often seen it too many times. Try a new picture or first line for {tired.map((c) => c.name).join(", ")}.</p>}
+        </Box>
+      )}
       <Box title="Do this week"><Points items={review.next} numbered /></Box>
       <div className="grid gap-5 md:grid-cols-2">
         {review.why.length > 0 && <Box title="Likely reasons"><Points items={review.why} /></Box>}
         {review.test && <Box title="Test next"><p>{review.test}</p></Box>}
       </div>
-      <p className="text-xs text-ink-faint">These are rules of thumb, not guarantees. Sales are not profit: take away what the product costs you.</p>
+      <p className="text-xs text-ink-faint">These are rules of thumb, not guarantees.{!review.keep && " Sales are not profit: fill in what you keep from one order to see that too."}{" "}
+        {kept ? "Enter new numbers next week and Orbit will show what got better or worse." : "Sign in to keep these numbers, and next week Orbit can show what got better or worse."}</p>
     </div>
   );
 }
 
-function Points({ items, numbered }: { items: string[]; numbered?: boolean }) {
+export function Points({ items, numbered }: { items: string[]; numbered?: boolean }) {
   const List = numbered ? "ol" : "ul";
   return <List className={`space-y-1.5 pl-5 ${numbered ? "list-decimal" : "list-disc"}`}>{items.map((x) => <li key={x}>{x}</li>)}</List>;
 }

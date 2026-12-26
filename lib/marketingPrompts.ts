@@ -3,6 +3,7 @@
 
 import { knownFacts, type Business, type LanguageId } from "./marketing";
 import { AD_TYPES } from "./marketingHead";
+import { ABOUT, LEAKS, type Leak } from "./marketingLearn";
 
 const RULES = [
   "You are Orbit, the hands-on marketing lead for a small business. The owner is busy and not a marketer: use plain words, be specific to this business, and never pad.",
@@ -76,7 +77,7 @@ Cite the results as [1], [2] after each fact taken from them, and only where the
  *  are never a source of facts about this business. */
 const known = (b: Business, brief: string, research: string, learned: string) =>
   block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("research_notes", research) +
-  (learned ? `${block("lessons", learned)}\nUse the lessons to choose what to say: lean on what worked and on what competitors leave unsaid. Never copy a competitor's words, and never present their facts, prices or offers as this business's.` : "");
+  (learned ? `${block("lessons", learned)}\nUse the lessons to choose what to say: serve the weak point the health check found, lean on what worked and on what competitors leave unsaid, say things the way customers say them, and time things to the trends. Never copy a competitor's words, never present their facts, prices or offers as this business's, never state a customer's praise as a proven fact, and never quote trend or result figures to customers.` : "");
 
 export function rivalsPrompt(b: Business, brief: string, pasted: string): Ask {
   return ask(
@@ -99,13 +100,60 @@ How long an ad has run is the best hint that it works. You cannot see its sales,
   );
 }
 
+export function healthPrompt(b: Business, brief: string, leak: Leak, answers: string): Ask {
+  return ask(
+    b,
+    `The owner answered a short health check. The weak point is already worked out: "${LEAKS[leak].label}". ${LEAKS[leak].means} Do not dispute it or bring up other problems. Give them one job, not a list, because a busy owner who gets ten ideas does none. ${JSON_ONLY} Keys:
+"why": one or two sentences on what this weak point means for this business
+"step": the one job for this week. Concrete, about this business, finishable by one person in about two hours, and free or nearly free
+"message": if the job includes sending, posting or showing words, those words, ready to use; otherwise an empty string
+"sign": one sentence: what to count over the next seven days to see whether it helped
+"wait": one sentence: what is tempting right now but should wait, and why
+Do not promise results.`,
+    block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("health_check", answers),
+  );
+}
+
+export function voicesPrompt(b: Business, brief: string, pasted: string): Ask {
+  return ask(
+    b,
+    `The owner pasted what real customers wrote: reviews, chats or comments. Find out why people buy and what holds them back, in their own words. ${JSON_ONLY} Keys:
+"words": array of up to 10 telling phrases. Each has "quote" (3 to 20 words copied exactly as pasted, in the customer's own language and spelling, unchanged) and "about" (exactly one of ${ABOUT.map((t) => `"${t}"`).join(", ")}). Skip greetings, addresses, order details and anything the shop itself wrote
+"moments": array of up to 5 situations that made someone buy. Each has "moment" (the situation, in a few words) and "quote" (the exact pasted words that show it). Only situations a customer really mentions; an empty array if there are none
+"ideas": array of 3 ad ideas for this business, one sentence each, each answering a worry or using a moment found above. Do not turn praise into a promise`,
+    block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("customer_messages", pasted),
+  );
+}
+
+export function topicsPrompt(b: Business, brief: string): Ask {
+  return {
+    system: `Pick topics whose reader numbers show when people care about what a business sells. ${JSON_ONLY} Keys:
+"topics": array of 6 titles of articles that exist on English Wikipedia, closest to the business first: the products themselves, then the need, habit, exam or hobby that makes people buy them. No companies, people, places or festivals
+"search": what buyers would type into Google to find this, 1 to 3 English words, no brand and no place`,
+    user: `${block("business_details", details(b))}${block("brand_brief", knownFacts(brief))}`.trim(),
+  };
+}
+
+export function trendsPrompt(b: Business, brief: string, today: string, numbers: string, results: string): Ask {
+  return ask(
+    b,
+    `Tell the owner what the trends mean for them. Today is ${today}. The reader numbers are already worked out and correct; they show how much people look something up, which is interest, not sales. ${JSON_ONLY} Keys:
+"rising": array of up to 3 changes happening in this market now that this owner can use. Each has "text" (one plain sentence) and "source" (the number of the web result that states it). Only what a result really says, nothing older than about a year, nothing about a single company's news. An empty array if there is nothing good
+"season": one or two sentences on when interest rises and falls and what that means for this business; an empty string if there are no reader numbers
+"now": the one thing worth doing in the next four weeks because of this, concrete, one or two sentences
+"later": what to prepare for the next busy time and in which month to start, one sentence; an empty string if the material shows no busy time
+Every figure must come from the material below. Do not promise results.`,
+    block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("reader_numbers", numbers) + block("web_results", results),
+  );
+}
+
 export function resultsPrompt(b: Business, brief: string, table: string, learned: string): Ask {
   return ask(
     b,
     `Explain these ad results to the owner and decide what happens next. The sums and verdicts are already worked out and correct: do not recalculate, contradict or add any figure. ${JSON_ONLY} Keys:
 "summary": two or three plain sentences: how the money did overall, and the one decision that matters most
 "why": array of 1 to 3 likely reasons for the difference between the ads, each worded as a judgement, because the numbers alone cannot prove a reason
-"next": array of exactly 3 things to do this week, most important first, each finishable by one person. Follow the verdicts: where one says it is too early, the step is to wait
+"next": array of exactly 3 things to do this week, most important first, each finishable by one person. Follow the verdicts: where one says it is too early, the step is to wait; where one says it is losing money, never suggest spending more on it. If there is a comparison with an earlier check, say which way things are going
 "test": one new ad to test next and what it would teach, in one or two sentences
 Explain any marketing term in everyday words. Do not promise results or quote average rates.`,
     block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("ad_results", table) + block("lessons", learned),
@@ -136,8 +184,8 @@ export function adsPrompt(b: Business, brief: string, research: string, learned 
   return ask(
     b,
     `Write one ad set. ${JSON_ONLY} Keys:
-"social": array of exactly 3 ads for Instagram and Facebook, each built on a clearly different reason to buy. Each has:
-  "angle": the reason to buy, in a few words, for the owner
+"social": array of exactly 3 ads for Instagram and Facebook, each built on a different moment when someone needs this: where they are and what just happened. If the lessons name real buying moments, use those first. Each has:
+  "angle": that moment, in a few words, for the owner
   "primary": the main text, 2 to 4 short sentences. The first sentence must make a stranger stop: an occasion, a situation or a surprising true detail about the product, not the business name. It must work alone, because the rest is hidden behind "more"
   "headline": at most 40 characters
   "description": at most 30 characters
@@ -154,7 +202,7 @@ export function scriptPrompt(b: Business, brief: string, research: string, secon
     b,
     `Write a vertical video ad (Reel or Short) the owner can shoot on a phone. Length: ${seconds} seconds. Style: ${style}. ${JSON_ONLY} Keys:
 "hooks": array of 3 different opening lines for the first two seconds, each under 12 words. Open on a situation, a question or a surprising true detail. No greeting and no business name
-"scenes": array of ${seconds <= 15 ? "3 or 4" : seconds <= 30 ? "4 to 6" : "6 to 8"} scenes in order. Together they tell one small story: the first scene speaks the first hook word for word, the middle shows and explains what makes the product worth it, the last asks for one action. Each has:
+"scenes": array of ${seconds <= 15 ? "3 or 4" : seconds <= 30 ? "4 to 6" : "6 to 8"} scenes in order. Together they tell one small story: the first scene speaks the first hook word for word, the middle shows and explains what makes the product worth it, the last asks for one action. The product, or the shop's name on something real, is clearly visible by the second scene, because many people leave early. Each has:
   "seconds": whole number; all scenes together must add up to ${seconds}
   "show": what the camera sees and how to shoot it, simple enough for one person with a phone
   "say": the exact spoken words. Across all scenes use between ${Math.round(seconds * 1.7)} and ${Math.round(seconds * 2.3)} words, so the voice fills the video. Sound like a person talking, not a list of features
@@ -170,7 +218,7 @@ export function planPrompt(b: Business, brief: string, research: string, learned
     b,
     `Plan the first month of marketing for one person doing it alone, at most an hour a day. ${JSON_ONLY} Keys:
 "focus": object with "customer" (the one group to win first and why them, one sentence), "message" (the one thing every ad and post should make people remember, one sentence built only on the details) and "offer" (one kind of offer the owner could consider and what it would cost them, one sentence, without choosing an amount for them)
-"split": array of 2 to 4 places to spend the ad budget, best first. Each has "channel", "percent" (whole number; together 100) and "why" (one sentence). Prefer few channels: a small budget spread thin teaches nothing. Do not state money amounts.
+"split": array of 2 to 4 places to spend the ad budget, best first. Each has "channel", "percent" (whole number; together 100) and "why" (one sentence). Prefer few channels: a small budget spread thin teaches nothing. If the lessons say the business is in its first year, about two thirds goes to ads that ask for a sale now and the rest to being remembered; later, closer to half and half. Do not state money amounts.
 "days": array of exactly 7, for the first week. Put them in working order: prepare photos and copy before starting an ad, and give an ad a few days before judging it. Each has "task" (what to do that day, concrete and finishable) and "post" (what to post that day: format and idea in one sentence, or an empty string)
 "weeks": array of exactly 3, for weeks 2, 3 and 4. Each has "goal" (what that week should achieve, a few words) and "work" (what to do, one or two sentences). Each week builds on what the one before showed
 "measure": array of exactly 3 short sentences: which number to look at, and what to change if it is weak. Do not promise results or quote average rates.`,

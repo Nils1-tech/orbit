@@ -32,7 +32,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 
 /** Claims the owner never made. Shown so nobody pays to advertise a mistake. `found` comes from
  *  the second AI pass; `scenes` is camera directions, checked only for figures and promises. */
-function CheckFirst({ copy, facts, found, scenes = "" }: { copy: string; facts: string; found: string[]; scenes?: string }) {
+export function CheckFirst({ copy, facts, found, scenes = "" }: { copy: string; facts: string; found: string[]; scenes?: string }) {
   const said = claimsIn(found, copy);
   const claims = [...said, ...unprovenClaims(`${copy}\n${scenes}`, facts).filter((c) => !said.some((s) => s.toLowerCase().includes(c.toLowerCase())))];
   const blanks = /\[[^\]\n]+\]/.test(copy);
@@ -57,7 +57,7 @@ export function AdsView({ ads, business, brief, found }: { ads: AdPack } & Commo
     <div className="space-y-8">
       <section>
         <h3 className="text-sm font-semibold text-ink">Instagram and Facebook ads</h3>
-        <p className="mt-1 text-xs text-ink-faint">Three different reasons to buy. Run them together and keep the one that works.</p>
+        <p className="mt-1 text-xs text-ink-faint">Three different moments to buy. Run them together and keep the one that works.</p>
         <div className="mt-3 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {ads.social.map((ad, i) => <SocialCard key={i} ad={ad} name={business.name} facts={facts} found={found} />)}
         </div>

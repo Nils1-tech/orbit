@@ -63,7 +63,7 @@ export default function PrivacyPage() {
       <p>
         Web search sends your question to a search provider. It runs for every message in Research mode, and in
         Everyday mode only when a question needs current information, such as prices, weather or news. In Orbit
-        Marketing, it reads the web page you give, searches for your type of business and your area, and may search when you ask it a question. The ads and results you paste there go only to the AI models.
+        Marketing, it reads the web page you give, searches for your type of business and your area, may search when you ask it a question, and looks up public reader numbers on Wikipedia for a few general topics. The ads, customer messages and results you enter there go only to the AI models. Phone numbers, email addresses and the names WhatsApp puts before each message are removed from customer messages before they leave your device.
       </p>
 
       <h2>4. Storage, sync &amp; hosting</h2>

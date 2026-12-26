@@ -101,7 +101,7 @@ export const PRODUCTS: Product[] = [
     status: "Live",
     tagline: "A marketing head for your business.",
     blurb:
-      "Studies your brand, market and competitors, writes your ads, reels and monthly plan, and tells you what your results mean.",
+      "Finds your weak point, studies your market, trends, customers and competitors, writes your ads, reels and monthly plan, and tells you what your results mean.",
     emoji: "📣",
     href: "/marketing",
   },

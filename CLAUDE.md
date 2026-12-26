@@ -87,11 +87,16 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   testing). Durable quotas + plans need `DATABASE_URL` (Neon) set on Vercel; else limits are the
   in-memory soft caps.
 
-- ORBIT MARKETING (`/marketing`): business form → brand brief → market research → ads, reel script, month plan,
+- ORBIT MARKETING (`/marketing`): business form → brand brief → market research → Health check, Trends, Customers, ads, reel script, month plan,
   Competitors (owner pastes ads from the public ad libraries), Results (owner types spend/clicks/orders) and Ask Orbit.
   `lib/marketingHead.ts` holds the last three: competitor hooks and dates must appear word for word in the paste, all sums and
   stop/change/keep verdicts are code (`judge()`), and lessons (`learnedText()`) feed the next ads. No official API gives
   Indian commercial ads (Meta covers political + EU/UK, Google's dataset EEA + Turkey), so nothing is scraped.
+  `lib/marketingLearn.ts` holds the health check (code picks the weak point in `findLeak()`, the model gives ONE job), customers'
+  words (quotes must be in the paste; `hidePrivate()` strips names, phones and emails in the browser and again on the server)
+  and trend maths. `lib/pageviews.ts` (server) reads Wikimedia's free monthly reader counts: no key, generic User-Agent.
+  They show interest worldwide, not sales, and the UI must say so. Google's Trends API is invitation-only, so we only link to it.
+  Results: "keep from one order" gives real profit, and `history` (one check per day, max 12) shows change since last time.
   `app/api/marketing/route.ts` does one step per request (`MARKETING_ROUTES`, whole reply, next model if the reply is
   unusable). Prompts: `lib/marketingPrompts.ts` (server). Types, parsing and checks: `lib/marketing.ts` (shared).
   Never trust the model with: Google character limits (lines over are dropped), budget sums, and claims

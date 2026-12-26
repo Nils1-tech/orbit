@@ -7,11 +7,13 @@ import Footer from "@/components/site/Footer";
 import ChatMarkdown from "@/components/ChatMarkdown";
 import { AdsView, CopyButton, PlanView, ScriptView, saveFile } from "@/components/marketing/Results";
 import { AskView, EMPTY_ROW, ResultsForm, ReviewView, RivalsForm, RivalsView, type AskTurn, type RowInput } from "@/components/marketing/Head";
-import { learnedText, madeText, reviewText, rivalsText, type Review, type Rivals } from "@/lib/marketingHead";
+import { HealthForm, HealthView, TrendsView, VoicesForm, VoicesView } from "@/components/marketing/Learn";
+import { learnedText, madeText, readRows, reviewText, rivalsText, type Review, type Rivals, type Snapshot } from "@/lib/marketingHead";
+import { answered, healthText, hidePrivate, trendsText, voicesText, type Answers, type Health, type Trends, type Voices } from "@/lib/marketingLearn";
 import { checkSignedIn } from "@/lib/sync";
 import { clearMarketing, loadMarketing, saveMarketing } from "@/lib/store";
 import {
-  EMPTY_BUSINESS, GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, googleText, planText, scriptText, socialText,
+  EMPTY_BUSINESS, GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, factsOf, googleText, planText, scriptText, socialText,
   type AdPack, type Business, type MarketingPlan, type ReelScript, type Step,
 } from "@/lib/marketing";
 import type { Citation } from "@/lib/types";
@@ -30,29 +32,46 @@ export type MarketingWork = {
   plan: MarketingPlan | null;
   /** Per result: statements the owner never made, to check before posting. */
   claims: Partial<Record<Step, string[]>>;
+  answers: Answers;
+  health: Health | null;
+  trends: Trends | null;
+  /** What customers wrote, as pasted. */
+  said: string;
+  voices: Voices | null;
   rivalName: string;
   pasted: string;
   rivals: Rivals | null;
   rows: RowInput[];
+  /** What the owner keeps from one order before ad costs. */
+  keep: string;
   results: Review | null;
+  /** Earlier result checks, oldest first, one per day. */
+  history: Snapshot[];
   chat: AskTurn[];
 };
 
 const BLANK: MarketingWork = {
   business: EMPTY_BUSINESS, brief: "", page: "none", research: "", sources: [], skipped: false,
   ads: null, script: null, seconds: 30, style: REEL_STYLES[0], plan: null, claims: {},
-  rivalName: "", pasted: "", rivals: null, rows: [EMPTY_ROW], results: null, chat: [],
+  answers: {}, health: null, trends: null, said: "", voices: null,
+  rivalName: "", pasted: "", rivals: null, rows: [EMPTY_ROW], keep: "", results: null, history: [], chat: [],
 };
 
 const TABS = [
+  { id: "health", label: "Health check", make: "Find my weak point", about: "Start here. Five quick questions, then the one thing to fix first." },
+  { id: "trends", label: "Trends", make: "Check the trends", about: "When interest in what you sell goes up and down, what is changing now, and what to do about it." },
+  { id: "voices", label: "Customers", make: "Read their words", about: "Why people really buy, in the words they use. Your best ad lines are usually already in your reviews." },
+  { id: "rivals", label: "Competitors", make: "Study these ads", about: "See what your competitors advertise, what they leave unsaid, and what you can say instead." },
   { id: "ads", label: "Ads", make: "Write my ads", about: "Three Instagram and Facebook ads, a Google Search ad and a WhatsApp message." },
   { id: "script", label: "Reel script", make: "Write my reel", about: "Scene by scene: what to shoot, what to say, what to put on screen." },
   { id: "plan", label: "Plan", make: "Plan my month", about: "Who to go after first, where to spend the budget, and what to do each day and week." },
-  { id: "rivals", label: "Competitors", make: "Study these ads", about: "See what your competitors advertise, what they leave unsaid, and what you can say instead." },
   { id: "results", label: "Results", make: "Judge my results", about: "Ads running? Enter the numbers and Orbit tells you which to stop, change or give more money." },
   { id: "ask", label: "Ask Orbit", make: "", about: "" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
+/** What the owner found out, which the ads, reel and plan are then built on. */
+const LEARNED = { health: "your health check", trends: "the trends", voices: "your customers", rivals: "your competitors", results: "your results" } as const;
+const CHECKS = Object.keys(LEARNED) as (keyof typeof LEARNED)[];
 
 const WAIT: Record<Step, string> = {
   brand: "Reading your brand… about 5 seconds",
@@ -60,6 +79,9 @@ const WAIT: Record<Step, string> = {
   ads: "Writing and checking your ads… about 10 seconds",
   script: "Writing and checking your reel… about 10 seconds",
   plan: "Planning your month… about 10 seconds",
+  health: "Finding your weak point… about 5 seconds",
+  trends: "Looking up reader numbers and news… about 15 seconds",
+  voices: "Reading what they wrote… about 10 seconds",
   rivals: "Reading their ads… about 10 seconds",
   results: "Checking your numbers… about 5 seconds",
   ask: "Thinking…",
@@ -67,7 +89,7 @@ const WAIT: Record<Step, string> = {
 
 export default function MarketingStudio() {
   const [work, setWork] = useState<MarketingWork>(BLANK);
-  const [tab, setTab] = useState<Tab>("ads");
+  const [tab, setTab] = useState<Tab>("health");
   const [busy, setBusy] = useState<Step | null>(null);
   const [error, setError] = useState<{ step: Step; text: string } | null>(null);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -102,15 +124,18 @@ export default function MarketingStudio() {
     if (busy) return;
     setBusy(step);
     setError(null);
+    const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, where they are
     try {
       const resp = await fetch("/api/marketing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          step, business: b, brief: work.brief, research: work.research, learned: learnedText(work.rivals, work.results),
+          step, business: b, brief: work.brief, research: work.research, learned: learnedText(step === "results" ? { ...work, results: null } : work),
           ...(step === "script" && { seconds: work.seconds, style: work.style }),
+          ...(step === "health" && { answers: work.answers }),
+          ...(step === "voices" && { pasted: hidePrivate(work.said) }),
           ...(step === "rivals" && { pasted: work.pasted }),
-          ...(step === "results" && { rows: work.rows }),
+          ...(step === "results" && { rows: work.rows, keep: work.keep, before: work.history.filter((h) => h.date < today).at(-1) }),
           ...(step === "ask" && { turns: chat.slice(-9).map(({ role, content }) => ({ role, content })), made: madeText(work.ads, work.plan) }),
         }),
       });
@@ -120,10 +145,13 @@ export default function MarketingStudio() {
         return;
       }
       // A new brief makes everything written from the old one out of date.
-      if (step === "brand") patch({ ...BLANK, business: b, seconds: work.seconds, style: work.style, rivalName: work.rivalName, pasted: work.pasted, rows: work.rows, brief: data.brief, page: data.page });
+      if (step === "brand") patch({ ...BLANK, business: b, seconds: work.seconds, style: work.style, answers: work.answers, said: work.said, rivalName: work.rivalName, pasted: work.pasted, rows: work.rows, keep: work.keep, history: work.history, brief: data.brief, page: data.page });
       else if (step === "research") patch({ research: data.research, sources: data.sources });
       else if (step === "ask") setWork((w) => ({ ...w, chat: [...chat, { role: "assistant", content: data.answer, sources: data.sources }] }));
-      else setWork((w) => ({ ...w, [step]: data[step], claims: { ...w.claims, [step]: data.claims ?? [] } }));
+      else setWork((w) => ({
+        ...w, [step]: data[step], claims: { ...w.claims, [step]: data.claims ?? [] },
+        ...(step === "results" && { history: [...w.history.filter((h) => h.date !== today), { date: today, rows: readRows(w.rows) }].slice(-12) }),
+      }));
       const next = { brand: briefRef, research: researchRef }[step as "brand" | "research"];
       if (next) setTimeout(() => next.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch {
@@ -138,6 +166,9 @@ export default function MarketingStudio() {
     const kit = [
       part("Brand brief", work.brief),
       part("Market research", work.research && [work.research, "", "Sources", ...work.sources.map((s, i) => `[${i + 1}] ${s.title} ${s.url}`)].join("\n")),
+      work.health ? part("Health check", healthText(work.health)) : "",
+      work.trends ? part("Trends", trendsText(work.trends)) : "",
+      work.voices ? part("What customers say", voicesText(work.voices)) : "",
       work.rivals ? part("Competitor ads", rivalsText(work.rivals)) : "",
       work.ads ? part("Instagram and Facebook ads", work.ads.social.map((a, i) => `Ad ${i + 1}: ${a.angle}\n\n${socialText(a)}`).join("\n\n---\n\n")) : "",
       work.ads ? part("Google Search ad", googleText(work.ads.google)) : "",
@@ -152,8 +183,10 @@ export default function MarketingStudio() {
   const ready = !!b.name.trim() && (!!b.sells.trim() || !!b.website.trim());
   const canMake = !!work.brief.trim() && (!!work.research || work.skipped);
   const current = TABS.find((t) => t.id === tab)!;
-  // Competitors and Results need something from the owner first.
-  const filled = tab === "rivals" ? work.pasted.trim().length >= 40 : tab === "results" ? work.rows.some((r) => Number(r.spend) > 0) : true;
+  // These need something from the owner first.
+  const filled = tab === "health" ? answered(work.answers) : tab === "voices" ? work.said.trim().length >= 40 : tab === "rivals" ? work.pasted.trim().length >= 40 : tab === "results" ? work.rows.some((r) => Number(r.spend) > 0) : true;
+  const isCheck = CHECKS.some((c) => c === tab);
+  const learned = CHECKS.filter((c) => work[c]).map((c) => LEARNED[c]);
   const problem = (step: Step) => error?.step === step && <p role="alert" className="mt-3 text-sm text-clay-700">{error.text}</p>;
   const goButton = (step: Step, label: string, off = false) => (
     <button type="button" onClick={() => run(step)} disabled={off || !!busy} className="btn-primary">
@@ -167,7 +200,7 @@ export default function MarketingStudio() {
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-28 sm:px-6">
         <h1 className="max-w-2xl font-serif text-4xl leading-tight text-ink sm:text-5xl">A marketing head for your business</h1>
         <p className="mt-4 max-w-xl text-ink-soft">
-          Orbit reads your brand, studies your market and competitors, writes your ads, reels and monthly plan, then tells you what your results mean and what to do next. You approve, post and spend.
+          Orbit reads your brand, finds your weak point, and studies your market, its trends, your customers and your competitors. Then it writes your ads, reels and monthly plan, and tells you what your results mean. You approve, post and spend.
         </p>
 
         <Stage n={1} title="Your business">
@@ -254,19 +287,21 @@ export default function MarketingStudio() {
                 </div>
               )}
               {tab !== "ask" && !work[tab] && <p className="mb-4 max-w-2xl text-sm text-ink-soft">{current.about}</p>}
+              {tab === "health" && <HealthForm answers={work.answers} onChange={(answers) => patch({ answers })} />}
+              {tab === "voices" && <VoicesForm said={work.said} language={b.language} onChange={(said) => patch({ said })} />}
               {tab === "rivals" && <RivalsForm name={work.rivalName} pasted={work.pasted} onName={(rivalName) => patch({ rivalName })} onPaste={(pasted) => patch({ pasted })} />}
-              {tab === "results" && <ResultsForm rows={work.rows} onChange={(rows) => patch({ rows })} />}
-              {tab === "ads" && (work.rivals || work.results) && (
-                <p className="mb-4 text-xs text-ink-faint">New ads will use what Orbit learned from {[work.rivals && "your competitors", work.results && "your results"].filter(Boolean).join(" and ")}.</p>
+              {tab === "results" && <ResultsForm rows={work.rows} keep={work.keep} onChange={(rows) => patch({ rows })} onKeep={(keep) => patch({ keep })} />}
+              {(tab === "ads" || tab === "script" || tab === "plan") && learned.length > 0 && (
+                <p className="mb-4 text-xs text-ink-faint">This will use what Orbit learned from {new Intl.ListFormat("en").format(learned)}.</p>
               )}
               {tab !== "ask" && <div className="mb-5 flex flex-wrap items-center gap-2">
                 {work[tab] && busy !== tab ? (
-                  <button type="button" onClick={() => run(tab)} disabled={!!busy || !filled} className="btn-outline"><RefreshCw className="h-4 w-4" /> {tab === "rivals" || tab === "results" ? "Check again" : "Write again"}</button>
+                  <button type="button" onClick={() => run(tab)} disabled={!!busy || !filled} className="btn-outline"><RefreshCw className="h-4 w-4" /> {isCheck ? "Check again" : "Write again"}</button>
                 ) : goButton(tab, current.make, !filled)}
-                {(tab === "rivals" || tab === "results") && work[tab] && !busy && (
+                {isCheck && tab !== "health" && work[tab as keyof typeof LEARNED] && !busy && (
                   <button type="button" className="btn-primary" onClick={() => { setTab("ads"); run("ads"); }}>Write ads from this <ArrowRight className="h-4 w-4" /></button>
                 )}
-                {(work.ads || work.script || work.plan || work.rivals || work.results) && (
+                {(work.ads || work.script || work.plan || learned.length > 0) && (
                   <button type="button" onClick={downloadKit} className="btn-ghost"><Download className="h-4 w-4" /> Download everything</button>
                 )}
               </div>}
@@ -274,8 +309,11 @@ export default function MarketingStudio() {
               {tab === "ask" && (
                 <AskView chat={work.chat} language={b.language} waiting={busy === "ask"} locked={!!busy} problem={error?.step === "ask" ? error.text : ""} onAsk={ask} onRetry={() => run("ask", work.chat)} />
               )}
+              {tab === "health" && work.health && <HealthView health={work.health} facts={factsOf(b, work.brief)} found={work.claims.health ?? []} onOpen={setTab} />}
+              {tab === "trends" && work.trends && <TrendsView trends={work.trends} />}
+              {tab === "voices" && work.voices && <VoicesView voices={work.voices} />}
               {tab === "rivals" && work.rivals && <RivalsView rivals={work.rivals} />}
-              {tab === "results" && work.results && <ReviewView review={work.results} />}
+              {tab === "results" && work.results && <ReviewView review={work.results} kept={signedIn === true} />}
               {tab === "ads" && work.ads && <AdsView ads={work.ads} business={b} brief={work.brief} found={work.claims.ads ?? []} />}
               {tab === "script" && work.script && <ScriptView script={work.script} seconds={work.seconds} business={b} brief={work.brief} found={work.claims.script ?? []} />}
               {tab === "plan" && work.plan && <PlanView plan={work.plan} business={b} brief={work.brief} found={work.claims.plan ?? []} />}

@@ -12,13 +12,16 @@ import {
   parsePlan, parseScript, planCopy, scriptCopy, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
-import { finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
+import { answered, answersText, findLeak, hidePrivate, parseHealth, parseTopics, parseTrends, parseVoices, topicText, type Answers, type Trends } from "@/lib/marketingLearn";
+import { topicTrends } from "@/lib/pageviews";
+import { compare, finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
 import {
-  adsPrompt, askSystem, brandPrompt, checkPrompt, moneyNote, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
+  adsPrompt, askSystem, brandPrompt, checkPrompt, healthPrompt, moneyNote, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
+  topicsPrompt, trendsPrompt, voicesPrompt,
 } from "@/lib/marketingPrompts";
 
-/* Orbit Marketing: one small job per request (read the brand, study the market or competitors'
-   ads, write ads, a reel or a plan, review results, answer a question), so each fits the free models' per-minute limits. */
+/* Orbit Marketing: one small job per request (read the brand, study the market, trends,
+   customers or competitors, write ads, a reel or a plan, review results, answer), so each fits the free models' per-minute limits. */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -96,11 +99,11 @@ export async function POST(req: Request) {
   const b = readBusiness(body.business);
   const brief = text(body.brief, 3_000);
   const research = text(body.research, 3_500);
-  const learned = text(body.learned, 3_000);
+  const learned = text(body.learned, 4_500);
   if (!b.name) return fail(400, "Add your business name first.");
   if (step === "brand" ? !b.sells && !b.website : !brief) return fail(400, "Tell Orbit what you sell, or add your website.");
   if (!anyProviderConfigured()) return fail(503, "Orbit isn't connected to an AI model on this server yet, so it can't write this.");
-  if ((step === "brand" || step === "research") && tooManyLookups(ip)) {
+  if ((step === "brand" || step === "research" || step === "trends") && tooManyLookups(ip)) {
     return fail(429, "You've read a lot of brands just now. Please try again in about 10 minutes.");
   }
   if (METERED) {
@@ -120,25 +123,27 @@ export async function POST(req: Request) {
     return made ? reply(200, { brief: made, page: page ? "read" : b.website ? "failed" : "none" }) : busy();
   }
 
+  const category = brief.match(/^\s*category\s*:\s*(.+)$/im)?.[1].replace(/not known yet\.?/i, "").trim().slice(0, 80) || b.sells.slice(0, 80);
+  // Where there is no stated place: India for Hindi and Hinglish, otherwise where they are.
+  const here = b.language === "english" ? req.headers.get("x-vercel-ip-country") || "IN" : "IN";
+  const country = new Intl.DisplayNames(["en"], { type: "region" }).of(here) ?? "India";
+  const year = new Date().toLocaleDateString("en", { year: "numeric", timeZone: callerTimeZone(req) });
+  const own = b.website ? publicUrl(b.website) : null;
+  const numbered = (results: SearchResult[]) => results.map((r, i) => `[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}`).join("\n\n");
+
   if (step === "research") {
     if (!searchConfigured()) return fail(503, "Web search isn't connected on this server, so Orbit can't research your market.");
-    const category = brief.match(/^\s*category\s*:\s*(.+)$/im)?.[1].replace(/not known yet\.?/i, "").trim().slice(0, 80) || b.sells.slice(0, 80);
-    // Their stated place wins; otherwise India for Hindi and Hinglish, else where they are.
-    const here = b.language === "english" ? req.headers.get("x-vercel-ip-country") || "IN" : "IN";
-    const place = b.place || (new Intl.DisplayNames(["en"], { type: "region" }).of(here) ?? "India");
-    const year = new Date().toLocaleDateString("en", { year: "numeric", timeZone: callerTimeZone(req) });
+    const place = b.place || country;
     const found = await Promise.all([
       webSearch(`best ${category} brands and shops in ${place}`, { maxResults: 5 }),
       webSearch(`what customers want when choosing ${category} in ${place} ${year}`, { maxResults: 4 }),
     ]);
-    const own = b.website ? publicUrl(b.website) : null;
     const results = usable(found.flat(), own);
     if (!results.length) {
       return fail(502, "Orbit searched but found nothing useful about your market. Try again, or make Category in the brief simpler. You can also skip this step.");
     }
-    const notes = results.map((r, i) => `[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}`).join("\n\n");
     const made = await complete(
-      researchPrompt(b, brief, notes),
+      researchPrompt(b, brief, numbered(results)),
       (raw, lastTry) => (raw.trim().length > 200 && (lastTry || mostlyIn(raw, b.language)) ? finished(raw, lastTry) : null),
       deadline,
     );
@@ -191,6 +196,59 @@ export async function POST(req: Request) {
     return made ? reply(200, { plan: made, claims: await claims(planCopy(made)) }) : busy();
   }
 
+  if (step === "health") {
+    const given = (body.answers && typeof body.answers === "object" ? body.answers : {}) as Answers;
+    if (!answered(given)) return fail(400, "Answer all five questions first.");
+    const made = await complete(
+      healthPrompt(b, brief, findLeak(given), answersText(given)),
+      (raw, lastTry) => {
+        const h = parseHealth(raw, given);
+        return h && (lastTry || (!!h.sign && mostlyIn(`${h.why}\n${h.step}`, b.language))) ? h : null;
+      },
+      deadline,
+    );
+    return made ? reply(200, { health: made, claims: await claims(made.message) }) : busy();
+  }
+
+  if (step === "voices") {
+    const pasted = hidePrivate(text(body.pasted, 9_000));
+    if (pasted.length < 40) return fail(400, "Paste a few reviews or messages first.");
+    const made = await complete(
+      voicesPrompt(b, brief, pasted),
+      (raw, lastTry) => {
+        const v = parseVoices(raw, pasted);
+        return v && (lastTry || (v.words.length > 0 && v.ideas.length >= 2)) ? v : null;
+      },
+      deadline,
+    );
+    if (made && !made.words.length) return fail(422, "Orbit couldn't find any customer words in that. Paste what customers wrote, not only your own replies.");
+    return made ? reply(200, { voices: made }) : busy();
+  }
+
+  if (step === "trends") {
+    const [picked, news] = await Promise.all([
+      complete(topicsPrompt(b, brief), parseTopics, Math.min(deadline, Date.now() + 18_000)),
+      searchConfigured() ? webSearch(`${category} market trends ${country} ${year}`, { maxResults: 5 }) : [],
+    ]);
+    const topics = picked ? await topicTrends(picked.topics) : [];
+    const results = usable(news, own);
+    if (!topics.length && !results.length) return fail(502, "Orbit couldn't get any trend data just now. Please try again in a moment.");
+    const numbers = topics.map(topicText).join("\n");
+    const found = numbered(results);
+    const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: callerTimeZone(req) });
+    const material = [numbers, found, today, factsOf(b, brief), b.budget].join("\n");
+    const made = await complete(
+      trendsPrompt(b, brief, today, numbers, found),
+      (raw, lastTry) => {
+        const t = parseTrends(raw, material, results.length);
+        return t && (lastTry || ((!topics.length || !!t.season) && mostlyIn(`${t.season}\n${t.now}`, b.language))) ? t : null;
+      },
+      deadline,
+    );
+    const trends: Trends | null = made && { ...made, topics, search: picked?.search || category, sources: toCitations(results) };
+    return trends ? reply(200, { trends }) : busy();
+  }
+
   if (step === "rivals") {
     const pasted = text(body.pasted, 9_000);
     if (pasted.length < 40) return fail(400, "Paste the text of at least one competitor ad first.");
@@ -209,7 +267,11 @@ export async function POST(req: Request) {
   if (step === "results") {
     const rows = readRows(body.rows);
     if (!rows.length) return fail(400, "Fill in at least one ad with how much you spent on it.");
-    const judged = judge(rows);
+    const keep = Number(body.keep);
+    const before = (body.before && typeof body.before === "object" ? body.before : {}) as { date?: unknown; rows?: unknown };
+    const date = text(before.date, 10);
+    const sums = judge(rows, Number.isFinite(keep) && keep > 0 ? Math.min(keep, 1e9) : 0);
+    const judged = { ...sums, since: /^20\d\d-[01]\d-[0-3]\d$/.test(date) ? compare({ date, rows: readRows(before.rows) }, rows) : null };
     const table = resultsTable(judged);
     // Prices and the budget are fair to mention; any other large figure would be made up.
     const allowed = [table, factsOf(b, brief), b.budget, learned].join("\n");
