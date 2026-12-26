@@ -175,6 +175,26 @@ export function unprovenClaims(copy: string, facts: string): string[] {
   return unique([...numbers, ...promises.map((p) => p.toLowerCase())]).slice(0, 8);
 }
 
+const flat = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** The claims that really appear in this copy, word for word. The second AI pass that finds
+ *  them can misquote, and a warning about words that aren't there helps nobody. */
+export function claimsIn(claims: string[], copy: string): string[] {
+  const text = flat(copy.replace(/\[[^\]\n]*\]/g, " "));
+  return unique(claims.map((c) => c.trim().replace(/^["'“”]+|["'“”.।]+$/g, ""))).filter((c) => chars(c) >= 4 && text.includes(flat(c)));
+}
+
+export function parseClaims(text: string): string[] | null {
+  const j = readJson(text);
+  return j && Array.isArray(j.claims) ? j.claims.map((c) => str(c, 200)).filter(Boolean).slice(0, 12) : null;
+}
+
+/** Every line a customer would see or hear, for the claim check. */
+export const adsCopy = (a: AdPack) =>
+  [...a.social.flatMap((x) => [x.primary, x.headline, x.description]), ...a.google.headlines, ...a.google.descriptions, a.whatsapp].join("\n");
+export const scriptCopy = (s: ReelScript) => [...s.hooks, ...s.scenes.flatMap((x) => [x.say, x.text, x.show]), s.caption].join("\n");
+export const planCopy = (p: MarketingPlan) => p.days.map((d) => d.post).filter(Boolean).join("\n");
+
 /** The brief without its "Missing" line, which lists what we don't know: it proves nothing,
  *  and models paste it into the ads. */
 export const knownFacts = (brief: string) =>

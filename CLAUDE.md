@@ -91,7 +91,8 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   `app/api/marketing/route.ts` does one step per request (`MARKETING_ROUTES`, whole reply, next model if the reply is
   unusable). Prompts: `lib/marketingPrompts.ts` (server). Types, parsing and checks: `lib/marketing.ts` (shared).
   Never trust the model with: Google character limits (lines over are dropped), budget sums, and claims
-  (`unprovenClaims()` flags figures and promises not in the owner's own details). Pages are read by the search
+  (`unprovenClaims()` flags figures and promises not in the owner's own details, and a second AI pass,
+  `checkPrompt()`, lists other statements they never made; both show as a warning under the copy). Pages are read by the search
   provider (`readPage()`), never fetched by our server. About 3 web-search credits per business.
   Pictures come from the free image service in the browser, one per ~15 s; the headline is drawn on in canvas.
   Saved in the browser only when signed in (`clearConversations()` wipes it too). It does not post or run ads.

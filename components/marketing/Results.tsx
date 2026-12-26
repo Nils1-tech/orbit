@@ -2,10 +2,10 @@
 
 /* The pieces Orbit Marketing produces: ad cards, search ads, reel script and week plan. */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Download, ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import {
-  chars, factsOf, googleReady, googleText, planText, scriptText, socialText, splitAmounts, spokenSeconds, unprovenClaims,
+  chars, claimsIn, factsOf, googleReady, googleText, planCopy, planText, scriptText, socialText, splitAmounts, spokenSeconds, unprovenClaims,
   GOOGLE_LIMITS, type AdPack, type Business, type MarketingPlan, type ReelScript, type SocialAd,
 } from "@/lib/marketing";
 
@@ -30,23 +30,27 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   );
 }
 
-/** Figures and promises the owner never gave us. Shown so nobody pays to advertise a mistake. */
-function CheckFirst({ copy, facts }: { copy: string; facts: string }) {
-  const claims = unprovenClaims(copy, facts);
+/** Claims the owner never made. Shown so nobody pays to advertise a mistake. `found` comes from
+ *  the second AI pass; `scenes` is text only that pass looks at. */
+function CheckFirst({ copy, facts, found, scenes = "" }: { copy: string; facts: string; found: string[]; scenes?: string }) {
+  const said = claimsIn(found, `${copy}\n${scenes}`);
+  const claims = [...said, ...unprovenClaims(copy, facts).filter((c) => !said.some((s) => s.toLowerCase().includes(c.toLowerCase())))];
   const blanks = /\[[^\]\n]+\]/.test(copy);
   if (!claims.length && !blanks) return null;
   return (
     <p className="mt-3 flex items-start gap-2 rounded-xl border border-clay-200 bg-clay-50 px-3 py-2 text-xs text-clay-700">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>
-        {claims.length > 0 && <>Not in your brief, so check it&apos;s true before you post: <strong>{claims.join(", ")}</strong>. </>}
+        {claims.length > 0 && <>Not in your brief, so check it&apos;s true before you post: {claims.map((c, i) => <Fragment key={c}>{i > 0 && ", "}<strong>“{c}”</strong></Fragment>)}. </>}
         {blanks && <>Fill in the parts in [brackets].</>}
       </span>
     </p>
   );
 }
 
-export function AdsView({ ads, business, brief }: { ads: AdPack; business: Business; brief: string }) {
+type Common = { business: Business; brief: string; found: string[] };
+
+export function AdsView({ ads, business, brief, found }: { ads: AdPack } & Common) {
   const facts = factsOf(business, brief);
   const google = [...ads.google.headlines, ...ads.google.descriptions].join("\n");
   return (
@@ -55,7 +59,7 @@ export function AdsView({ ads, business, brief }: { ads: AdPack; business: Busin
         <h3 className="text-sm font-semibold text-ink">Instagram and Facebook ads</h3>
         <p className="mt-1 text-xs text-ink-faint">Three different reasons to buy. Run them together and keep the one that works.</p>
         <div className="mt-3 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {ads.social.map((ad, i) => <SocialCard key={i} ad={ad} name={business.name} facts={facts} />)}
+          {ads.social.map((ad, i) => <SocialCard key={i} ad={ad} name={business.name} facts={facts} found={found} />)}
         </div>
       </section>
 
@@ -72,7 +76,7 @@ export function AdsView({ ads, business, brief }: { ads: AdPack; business: Busin
           <Lines title="Headlines" lines={ads.google.headlines} max={GOOGLE_LIMITS.headline} />
           <Lines title="Descriptions" lines={ads.google.descriptions} max={GOOGLE_LIMITS.description} />
         </div>
-        <CheckFirst copy={google} facts={facts} />
+        <CheckFirst copy={google} facts={facts} found={found} />
       </section>
 
       {ads.whatsapp && (
@@ -82,7 +86,7 @@ export function AdsView({ ads, business, brief }: { ads: AdPack; business: Busin
             <CopyButton text={ads.whatsapp} />
           </div>
           <p className="mt-3 max-w-xl whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-sage-100 px-4 py-3 text-sm text-ink">{ads.whatsapp}</p>
-          <CheckFirst copy={ads.whatsapp} facts={facts} />
+          <CheckFirst copy={ads.whatsapp} facts={facts} found={found} />
         </section>
       )}
     </div>
@@ -111,7 +115,7 @@ const imageUrl = (brief: string, seed: number) =>
 
 type Picture = { src: string; blob: Blob };
 
-function SocialCard({ ad, name, facts }: { ad: SocialAd; name: string; facts: string }) {
+function SocialCard({ ad, name, facts, found }: { ad: SocialAd; name: string; facts: string; found: string[] }) {
   const [picture, setPicture] = useState<Picture | null>(null);
   const [state, setState] = useState<"idle" | "making" | "failed">("idle");
   const made = useRef<string | null>(null);
@@ -167,7 +171,7 @@ function SocialCard({ ad, name, facts }: { ad: SocialAd; name: string; facts: st
       </div>
 
       <div className="mt-auto px-4 pb-4">
-        <CheckFirst copy={[ad.primary, ad.headline, ad.description].join("\n")} facts={facts} />
+        <CheckFirst copy={[ad.primary, ad.headline, ad.description].join("\n")} facts={facts} found={found} />
         {state === "failed" && (
           <p className="mt-3 text-xs text-clay-700">The free image service didn&apos;t answer. It makes one picture at a time, so wait about 15 seconds and try again.</p>
         )}
@@ -231,7 +235,7 @@ export function saveFile(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(href), 1_000);
 }
 
-export function ScriptView({ script, seconds, business, brief }: { script: ReelScript; seconds: number; business: Business; brief: string }) {
+export function ScriptView({ script, seconds, business, brief, found }: { script: ReelScript; seconds: number } & Common) {
   const spoken = script.scenes.map((s) => s.say).join(" ");
   const total = script.scenes.reduce((n, s) => n + s.seconds, 0);
   const voice = spokenSeconds(spoken);
@@ -268,7 +272,7 @@ export function ScriptView({ script, seconds, business, brief }: { script: ReelS
             );
           })}
         </ol>
-        <CheckFirst copy={[spoken, script.caption, ...script.hooks, ...script.scenes.map((s) => s.text)].join("\n")} facts={factsOf(business, brief)} />
+        <CheckFirst copy={[spoken, script.caption, ...script.hooks, ...script.scenes.map((s) => s.text)].join("\n")} scenes={script.scenes.map((s) => s.show).join("\n")} facts={factsOf(business, brief)} found={found} />
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         <Box title="Other opening lines to try"><ul className="space-y-2">{script.hooks.map((h) => <li key={h}>{h}</li>)}</ul></Box>
@@ -281,7 +285,7 @@ export function ScriptView({ script, seconds, business, brief }: { script: ReelS
   );
 }
 
-export function PlanView({ plan, business, brief }: { plan: MarketingPlan; business: Business; brief: string }) {
+export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan } & Common) {
   const budget = business.budget;
   const amounts = splitAmounts(plan.split, budget);
   return (
@@ -314,7 +318,7 @@ export function PlanView({ plan, business, brief }: { plan: MarketingPlan; busin
             </li>
           ))}
         </ol>
-        <CheckFirst copy={plan.days.map((d) => d.post).join("\n")} facts={factsOf(business, brief)} />
+        <CheckFirst copy={planCopy(plan)} facts={factsOf(business, brief)} found={found} />
       </Box>
       <Box title="How to tell if it's working"><ul className="list-disc space-y-1.5 pl-5">{plan.measure.map((m) => <li key={m}>{m}</li>)}</ul></Box>
     </div>

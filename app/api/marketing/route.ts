@@ -7,10 +7,11 @@ import { consume } from "@/lib/quota";
 import { METERED } from "@/lib/plans";
 import { mostlyIn, strayScript } from "@/lib/language";
 import {
-  GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, googleReady, parseAds, parseBrief, parsePlan, parseScript, scriptFits,
+  GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, adsCopy, claimsIn, googleReady, parseAds, parseBrief, parseClaims,
+  parsePlan, parseScript, planCopy, scriptCopy, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
-import { adsPrompt, brandPrompt, planPrompt, researchPrompt, scriptPrompt } from "@/lib/marketingPrompts";
+import { adsPrompt, brandPrompt, checkPrompt, planPrompt, researchPrompt, scriptPrompt } from "@/lib/marketingPrompts";
 
 /* Orbit Marketing: one small job per request (read the brand, study the market, write ads,
    a reel script or a week's plan), so each fits the free models' per-minute limits. */
@@ -139,6 +140,14 @@ export async function POST(req: Request) {
     return made ? reply(200, { research: made, sources: toCitations(results) }) : busy();
   }
 
+  /** What the copy claims that the owner never said. Best effort: the page also runs its own
+   *  checks, so if this one fails the copy is still delivered. */
+  const claims = async (copy: string): Promise<string[]> => {
+    const until = Math.min(deadline, Date.now() + 14_000);
+    if (!copy || until - Date.now() < 5_000) return [];
+    return claimsIn((await complete(checkPrompt(b, brief, copy), parseClaims, until)) ?? [], copy);
+  };
+
   if (step === "ads") {
     const made = await complete<AdPack>(
       adsPrompt(b, brief, research),
@@ -148,7 +157,7 @@ export async function POST(req: Request) {
       },
       deadline,
     );
-    return made ? reply(200, { ads: made }) : busy();
+    return made ? reply(200, { ads: made, claims: await claims(adsCopy(made)) }) : busy();
   }
 
   if (step === "script") {
@@ -162,7 +171,7 @@ export async function POST(req: Request) {
       },
       deadline,
     );
-    return made ? reply(200, { script: made }) : busy();
+    return made ? reply(200, { script: made, claims: await claims(scriptCopy(made)) }) : busy();
   }
 
   if (step === "plan") {
@@ -174,7 +183,7 @@ export async function POST(req: Request) {
       },
       deadline,
     );
-    return made ? reply(200, { plan: made }) : busy();
+    return made ? reply(200, { plan: made, claims: await claims(planCopy(made)) }) : busy();
   }
 
   return fail(400, "Unknown step.");

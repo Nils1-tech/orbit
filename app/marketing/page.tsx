@@ -26,11 +26,13 @@ export type MarketingWork = {
   seconds: number;
   style: string;
   plan: MarketingPlan | null;
+  /** Per result: statements the owner never made, to check before posting. */
+  claims: Partial<Record<Step, string[]>>;
 };
 
 const BLANK: MarketingWork = {
   business: EMPTY_BUSINESS, brief: "", page: "none", research: "", sources: [], skipped: false,
-  ads: null, script: null, seconds: 30, style: REEL_STYLES[0], plan: null,
+  ads: null, script: null, seconds: 30, style: REEL_STYLES[0], plan: null, claims: {},
 };
 
 const TABS = [
@@ -41,11 +43,11 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 const WAIT: Record<Step, string> = {
-  brand: "Reading your brand… about 10 seconds",
-  research: "Searching the web and reading what it found… about 15 seconds",
-  ads: "Writing your ads… about 20 seconds",
-  script: "Writing your reel… about 15 seconds",
-  plan: "Planning your week… about 15 seconds",
+  brand: "Reading your brand… about 5 seconds",
+  research: "Searching the web and reading what it found… about 10 seconds",
+  ads: "Writing and checking your ads… about 10 seconds",
+  script: "Writing and checking your reel… about 10 seconds",
+  plan: "Planning your week… about 10 seconds",
 };
 
 export default function MarketingStudio() {
@@ -92,7 +94,8 @@ export default function MarketingStudio() {
       }
       // A new brief makes everything written from the old one out of date.
       if (step === "brand") patch({ ...BLANK, business: b, seconds: work.seconds, style: work.style, brief: data.brief, page: data.page });
-      else patch(data);
+      else if (step === "research") patch({ research: data.research, sources: data.sources });
+      else setWork((w) => ({ ...w, [step]: data[step], claims: { ...w.claims, [step]: data.claims ?? [] } }));
       const next = { brand: briefRef, research: researchRef }[step as "brand" | "research"];
       if (next) setTimeout(() => next.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch {
@@ -228,9 +231,9 @@ export default function MarketingStudio() {
                 )}
               </div>
               {problem(tab)}
-              {tab === "ads" && work.ads && <AdsView ads={work.ads} business={b} brief={work.brief} />}
-              {tab === "script" && work.script && <ScriptView script={work.script} seconds={work.seconds} business={b} brief={work.brief} />}
-              {tab === "plan" && work.plan && <PlanView plan={work.plan} business={b} brief={work.brief} />}
+              {tab === "ads" && work.ads && <AdsView ads={work.ads} business={b} brief={work.brief} found={work.claims.ads ?? []} />}
+              {tab === "script" && work.script && <ScriptView script={work.script} seconds={work.seconds} business={b} brief={work.brief} found={work.claims.script ?? []} />}
+              {tab === "plan" && work.plan && <PlanView plan={work.plan} business={b} brief={work.brief} found={work.claims.plan ?? []} />}
             </div>
           </Stage>
         )}
