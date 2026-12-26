@@ -140,8 +140,13 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
     NOTE: the old `CONCISE_DIRECTIVE` was REMOVED — it made replies terse/robotic ("cut-to-cut"). Length is
     now governed by the warm `PERSONA` in `lib/modes.ts` ("match length to the question"); only the Expand
     button adds `STYLE_VERBOSE`. `lib/tokens.ts` — ~4 chars/token estimate.
-  - TONE/QUALITY: every mode prompt is now `build(persona + specialty + honesty)` where PERSONA makes Orbit
-    warm, conversational and thorough (the big lever on feeling "smart" like GPT/Claude). Gateway sends
+  - TONE/QUALITY: every mode prompt is `build(persona + specialty + honesty)`. PERSONA = a friend explaining
+    in chat: answer first, plain words, sensible length, little formatting. `replyNotes()` in `lib/language.ts`
+    adds today's date and the reply language last (Hinglish in → Hinglish out, no model call to detect it).
+    Never put a full sample answer in a prompt: models copy it word for word into real replies.
+  - RENDERING: `components/ChatMarkdown.tsx` turns replies into React elements from `marked` tokens. Never use
+    dangerouslySetInnerHTML for model output.
+  - Limits: gateway sends
     `temperature 0.7` and `max_tokens 2048` (was 1200); deeper tiers raise it per route, because hidden
     reasoning counts towards the cap.
   - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in

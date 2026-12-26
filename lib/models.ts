@@ -271,7 +271,12 @@ const GPT_OSS_20B: Route = {
   model: "openai/gpt-oss-20b",
   extra: { reasoning_effort: "low" },
 };
-const nvidia = (model: string): Route => ({ provider: "nvidia", model, maxTokens: 6144 });
+const NEMOTRON_SUPER = (thinking: boolean): Route => ({
+  provider: "nvidia",
+  model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  extra: { chat_template_kwargs: { enable_thinking: thinking } },
+  maxTokens: thinking ? 6144 : 3072,
+});
 
 export const EFFORT_TIERS: EffortTier[] = [
   {
@@ -293,9 +298,8 @@ export const EFFORT_TIERS: EffortTier[] = [
     name: "Smart",
     blurb: "A bigger model for harder questions, writing and analysis.",
     routes: [
-      nvidia("z-ai/glm-5.3-flash"),
-      nvidia("minimaxai/minimax-m3.1-flash"),
-      GEMINI_FLASH,
+      { provider: "google", model: "gemini-3.5-flash-lite" },
+      NEMOTRON_SUPER(false),
       GPT_OSS_120B("medium", 3072),
       QWEN_FAST,
     ],
@@ -306,10 +310,8 @@ export const EFFORT_TIERS: EffortTier[] = [
     name: "Max",
     blurb: "Deepest reasoning — coding, maths and tricky problems. Slower, costs the most.",
     routes: [
-      nvidia("stepfun-ai/step-5-preview"),
-      nvidia("nvidia/nemotron-3.5-super-vl-120b-a12b"),
+      NEMOTRON_SUPER(true),
       GPT_OSS_120B("high", 4096),
-      GEMINI_FLASH,
       QWEN_FAST,
     ],
     patience: { aliveMs: 10_000, answerMs: 30_000 },
