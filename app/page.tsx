@@ -50,7 +50,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Private by design",
-    desc: "Keys stay server-side. Your prompts go only to the model you pick, and you can delete conversations anytime.",
+    desc: "No sign-in needed, and signed-out chats aren't saved. Sign in to keep them, and delete them anytime.",
   },
   {
     icon: Gauge,

@@ -44,8 +44,8 @@ const MODE_CARDS = [
 const CAPS = [
   { icon: MessagesSquare, title: "Guided modes", desc: "Everyday, Research, Study, and Code — each tuned for the task, all in one chat." },
   { icon: Gauge, title: "Effort dial", desc: "Pick Quick, Balanced, Smart or Max — Orbit auto-selects the best model for the job. No model names to learn." },
-  { icon: History, title: "Saved history", desc: "Conversations are kept so you can pick up where you left off, and delete anytime." },
-  { icon: ShieldCheck, title: "Private by design", desc: "Keys stay server-side; prompts go only to the model you choose." },
+  { icon: History, title: "Saved history", desc: "Sign in and your chats are kept, so you can pick up where you left off and delete anytime." },
+  { icon: ShieldCheck, title: "Private by design", desc: "No sign-in needed, and signed-out chats aren't saved. Prompts go only to the AI services that answer them." },
 ];
 
 export default function ProductPage() {

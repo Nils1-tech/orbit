@@ -170,7 +170,7 @@ export const NEWS: NewsItem[] = [
     id: "privacy",
     title: "Privacy by design",
     excerpt:
-      "Your keys stay server-side, prompts go only to the provider you pick, and you can delete conversations anytime.",
+      "Signed-out chats aren't saved. Sign in to keep them, and delete them anytime. Prompts go only to the AI services that answer them.",
     tag: "Trust",
     date: "Dec 2026",
     gradient: "from-sage-300 via-sage-500 to-sky-700",

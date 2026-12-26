@@ -7,6 +7,21 @@
 
 import type { Conversation } from "./types";
 
+/** Is someone signed in? null means we couldn't find out, which is NOT the same as signed
+    out: callers wipe on-device chats on false, so a failed request must never read as false. */
+export async function checkSignedIn(): Promise<boolean | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const r = await fetch("/api/auth/session", { cache: "no-store" });
+      if (r.ok) return !!((await r.json()) as { user?: unknown } | null)?.user;
+    } catch {
+      /* offline or a bad response: try once more */
+    }
+  }
+  return null;
+}
+
 type RemoteResult = { synced: boolean; conversations: Conversation[] };
 
 /** Fetch the signed-in user's conversations. Returns null when not logged in. */

@@ -35,7 +35,7 @@ import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/mo
 import { SKILLS, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId, Profile } from "@/lib/types";
 import { loadConversations, saveConversations, clearConversations, uid, titleFrom } from "@/lib/store";
-import { fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
+import { checkSignedIn, fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
 
 const SAVED_KEY = "orbit.savedTokens.v1";
 const PROFILE_KEY = "orbit.profile.v1";
@@ -100,6 +100,7 @@ export default function Workspace() {
   const [syncOn, setSyncOn] = useState(false);
   // null = still checking; true/false once /api/auth/session resolves.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [signInUnknown, setSignInUnknown] = useState(false);
   const [profile, setProfile] = useState<Profile>({ name: "", about: "" });
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [plan, setPlan] = useState<{
@@ -163,20 +164,24 @@ export default function Workspace() {
   //    has a DB, pull cloud history, merge, and keep it synced across devices.
   //  • Logged out → ephemeral: don't load or save anything, and wipe any chats a
   //    previous signed-in session left on this device. Chats live only in memory.
+  //  • Couldn't tell (network blip) → save nothing, but never wipe: a failed check
+  //    must not cost a signed-in user their chats.
   useEffect(() => {
     (async () => {
       let st: { modelConnected: boolean; searchConnected: boolean; authConfigured?: boolean } | null = null;
-      try { st = await (await fetch("/api/status")).json(); } catch {}
+      try {
+        const r = await fetch("/api/status");
+        if (r.ok) st = await r.json();
+      } catch {}
       setStatus(st || { modelConnected: false, searchConnected: false });
 
-      let signed = false;
-      if (st?.authConfigured) {
-        let sess: { user?: unknown } | null = null;
-        try { sess = await (await fetch("/api/auth/session")).json(); } catch {}
-        signed = !!sess?.user;
-      }
+      const signed = st ? (st.authConfigured ? await checkSignedIn() : false) : null;
       setSignedIn(signed);
 
+      if (signed === null) {
+        setSignInUnknown(true);
+        return;
+      }
       if (!signed) {
         // Not signed in → keep nothing on this device.
         persistRef.current = false;
@@ -186,7 +191,8 @@ export default function Workspace() {
 
       // Signed in → persist on this device.
       persistRef.current = true;
-      const local = loadConversations();
+      // Merge, so a message sent while the check was running isn't lost.
+      const local = mergeConversations(convsRef.current, loadConversations());
       setConvs(local);
       saveConversations(local);
 
@@ -520,11 +526,15 @@ export default function Workspace() {
           {signedIn ? (
             <div className="mt-1 flex items-center gap-1.5 text-sage-600">
               <RefreshCw className="h-3.5 w-3.5" />
-              {syncOn ? "Synced across your devices" : "Saved to your account"}
+              {syncOn ? "Synced across your devices" : "Saved on this device"}
             </div>
           ) : signedIn === false ? (
             <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
               <CircleDashed className="h-3.5 w-3.5" /> Not saved — sign in to keep your chats
+            </div>
+          ) : signInUnknown ? (
+            <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
+              <CircleDashed className="h-3.5 w-3.5" /> Couldn&apos;t check sign-in — reload to save chats
             </div>
           ) : null}
           <button
@@ -801,8 +811,8 @@ function PersonalizeModal({
         </div>
         <h3 className="font-serif text-xl text-ink">Help Orbit get to know you</h3>
         <p className="mt-1.5 text-sm text-ink-soft">
-          Optional. Orbit will greet you by name and tailor its answers to you. Saved on this device only —
-          never shared.
+          Optional. Orbit will greet you by name and tailor its answers to you. Saved in this
+          browser and sent with your messages to the AI that answers them.
         </p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <div>
@@ -955,7 +965,7 @@ function EmptyState({
       </p>
       {connected && (
         <p className="mx-auto mt-2 text-xs text-ink-faint">
-          Free to use · no sign-in needed · your chats stay on this device
+          Free to use · no sign-in needed · sign in if you want your chats saved
         </p>
       )}
       {!connected && (

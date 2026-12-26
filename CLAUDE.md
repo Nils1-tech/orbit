@@ -49,11 +49,13 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
 - Persistence (SIGN-IN GATES MEMORY — owner decision): Orbit keeps chats ONLY when the user is
   signed in. `app/chat/page.tsx` sets `persistRef` true only after `/api/auth/session` confirms a
   user; logged-out = ephemeral (chats live in React state only, nothing written to localStorage,
-  and any chats a prior signed-in session left are wiped via `clearConversations()`). `lib/store.ts`
+  and any chats a prior signed-in session left are wiped via `clearConversations()`). Wipe ONLY on a
+  confirmed signed-out answer: `checkSignedIn()` returns null when the check itself failed, and then
+  nothing is saved or wiped. `lib/store.ts`
   is the localStorage layer (`load/save/clearConversations`). Cross-device sync on top: `lib/db.ts`
   (Neon Postgres, NOT Supabase) + `app/api/conversations` (GET/PUT/DELETE, auth-gated + DB-gated) +
   `lib/sync.ts`. Sidebar shows the memory state: signed in + DB → "Synced across your devices";
-  signed in, no DB → "Saved to your account"; logged out → "Not saved — sign in to keep your chats".
+  signed in, no DB → "Saved on this device"; logged out → "Not saved — sign in to keep your chats".
 - Auth (OPTIONAL): `auth.ts` (NextAuth v5, Google, JWT sessions — no DB needed to log in).
   `authConfigured()` gates everything; `/api/status` exposes it; `components/AuthButton.tsx`
   shows the sign-in/account UI ONLY when configured (self-contained, no SessionProvider).
@@ -121,11 +123,13 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   picker's "All available models" section only ever shows models that truly exist now. Pick one via the
   `live:<provider>|<model>` id (`makeLiveId` / `liveCard` in models.ts). Curated cards remain as quick-picks.
 - Gateway is fallback-aware: `openChatStream(routes, msgs)` tries each configured route in order and the
-  FIRST OK response wins (label known before streaming). Stale model ids (404 / "model not found") and 429
-  rate limits fall through to the next route; auth errors (401/403) stop. This makes the catalogue
-  self-healing against provider model-id drift. Groq ids use current production `openai/gpt-oss-20b/120b`
-  (Groq retired `llama-3.1-8b-instant` etc.); open-model cards carry a gpt-oss fallback so a Groq-only key
-  always answers.
+  FIRST one to produce a visible word wins (not just HTTP 200), so a hung model or one that only "thinks"
+  is skipped. Each tier's `patience` sets how long to wait; ANY failure falls through, and a failed route
+  rests for 1-10 minutes so it doesn't slow every message. Hidden reasoning is never shown to the user.
+- MODEL IDS DRIFT, AND IT FAILS SILENTLY: by 26 Dec 2026 every Llama/DeepSeek id we used was retired, so
+  Smart and Max were quietly answered by the backup model. `X-Orbit-Attempts` on `/api/chat` shows which
+  position answered (`0:ok` = the intended model, `0:404 1:ok` = it's gone). If position 0 stops
+  answering, pick a current id from `/api/models` and edit the route constants in `lib/models.ts`.
 - Smart engine (the differentiator — all heuristic, no extra model call, works in sample mode too):
   - `lib/router.ts` — `classify()` picks the model when on "auto" (Orbit Smart); `instantReply()` canned
     replies for greetings (no model call); `rankModels()` returns the top-3 suggestions for the current draft.
@@ -138,8 +142,8 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
     button adds `STYLE_VERBOSE`. `lib/tokens.ts` — ~4 chars/token estimate.
   - TONE/QUALITY: every mode prompt is now `build(persona + specialty + honesty)` where PERSONA makes Orbit
     warm, conversational and thorough (the big lever on feeling "smart" like GPT/Claude). Gateway sends
-    `temperature 0.7` and `max_tokens 2048` (was 1200). EFFORT_TIERS lead with warm/strong models
-    (Llama 3.3 70B / Gemini / big NVIDIA) and keep terse `gpt-oss` only as a last-resort fallback.
+    `temperature 0.7` and `max_tokens 2048` (was 1200); deeper tiers raise it per route, because hidden
+    reasoning counts towards the cap.
   - Savings surfaced: `X-Orbit-Saved` header → per-message "saved ~N tokens" + a header meter persisted in
     localStorage (`orbit.savedTokens.v1`).
   - `lib/skills.ts` — one-tap task presets (Study/Work/Everyday) shown as chips in the empty state.

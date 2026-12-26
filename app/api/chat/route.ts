@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { getMode, personalizationBlock } from "@/lib/modes";
-import { getEffort, DEFAULT_EFFORT, CODE_ROUTES } from "@/lib/models";
+import { getEffort, DEFAULT_EFFORT, codeRoutes } from "@/lib/models";
 import { openChatStream, streamMock, anyProviderConfigured, type ChatMsg } from "@/lib/gateway";
 import { instantReply } from "@/lib/router";
 import { trimHistory, STYLE_VERBOSE, type WireMsg } from "@/lib/context";
@@ -49,6 +49,8 @@ function h(value: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  // Leave a few seconds of maxDuration to close the reply cleanly.
+  const deadline = Date.now() + (maxDuration - 6) * 1000;
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||
@@ -171,9 +173,9 @@ export async function POST(req: NextRequest) {
 
   // --- Orbit picks the strongest AVAILABLE model for this effort level ---
   // (gateway falls through missing keys / stale ids / rate limits to the next route).
-  // Code mode leads with coding-strong models, then the effort tier as a safety net.
-  const routes = mode.id === "code" ? [...CODE_ROUTES, ...tier.routes] : tier.routes;
-  let opened = await openChatStream(routes, chatMessages);
+  const routes = mode.id === "code" ? codeRoutes(tier) : tier.routes;
+  const openOpts = { patience: tier.patience, deadline };
+  let opened = await openChatStream(routes, chatMessages, openOpts);
 
   // If a GROUNDED (research) prompt couldn't be answered by any route, the extra
   // web-results block may have pushed a free model over its limit — retry once with
@@ -183,7 +185,7 @@ export async function POST(req: NextRequest) {
       { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal },
       ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
-    const retry = await openChatStream(routes, plain);
+    const retry = await openChatStream(routes, plain, openOpts);
     if (retry.kind === "stream") opened = retry;
   }
 
@@ -238,6 +240,8 @@ export async function POST(req: NextRequest) {
       "X-Orbit-Limit": String(quota.limit),
       "X-Orbit-Remaining": String(quota.remaining),
       "X-Orbit-Citations": h(JSON.stringify(citations)),
+      // Which position in the level's list answered, e.g. "0:404 1:ok". No model names.
+      "X-Orbit-Attempts": opened.attempts.join(" "),
       "X-Orbit-Error": h(opened.kind === "error" ? opened.message : ""),
     },
   });

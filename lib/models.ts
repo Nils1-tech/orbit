@@ -17,7 +17,14 @@
    set, so free tiers are tried before any paid fallback. */
 
 export type Provider = "groq" | "google" | "mistral" | "nvidia" | "openrouter" | "openai";
-export type Route = { provider: Provider; model: string };
+export type Route = {
+  provider: Provider;
+  model: string;
+  /** Provider-specific request fields, e.g. how much the model should reason. */
+  extra?: Record<string, unknown>;
+  /** Output cap for this route. Hidden reasoning counts towards it. */
+  maxTokens?: number;
+};
 
 export type ModelFamily =
   | "Auto"
@@ -235,68 +242,81 @@ export type EffortTier = {
   name: string;
   blurb: string;
   routes: Route[];
+  /** How long to wait on one model before trying the next. Deeper levels may think longer. */
+  patience: { aliveMs: number; answerMs: number };
 };
+
+/* Models checked against each provider's live list on 26 Dec 2026 (GET /api/models shows the
+   current one). Providers retire ids often: when a level feels slow or weak, look at the
+   X-Orbit-Attempts header on /api/chat, then update the ids here.
+   Every level ends on a different provider from the one it starts with. */
+const GPT_OSS_120B = (effort: "low" | "medium" | "high", maxTokens?: number): Route => ({
+  provider: "groq",
+  model: "openai/gpt-oss-120b",
+  extra: { reasoning_effort: effort },
+  maxTokens,
+});
+const QWEN_FAST: Route = {
+  provider: "groq",
+  model: "qwen/qwen3.8-27b",
+  extra: { reasoning_effort: "none" },
+};
+const GEMINI_FLASH: Route = {
+  provider: "google",
+  model: "gemini-3.8-flash",
+  extra: { reasoning_effort: "low" },
+};
+const NEMOTRON_ULTRA = (thinking: boolean): Route => ({
+  provider: "nvidia",
+  model: "nvidia/nemotron-3-ultra-550b-a55b",
+  extra: thinking
+    ? { chat_template_kwargs: { enable_thinking: true }, reasoning_budget: 4096 }
+    : { chat_template_kwargs: { enable_thinking: false } },
+  maxTokens: thinking ? 8192 : 4096,
+});
+const KIMI_PRO: Route = { provider: "nvidia", model: "moonshotai/kimi-k3.1-pro", maxTokens: 8192 };
 
 export const EFFORT_TIERS: EffortTier[] = [
   {
     id: "quick",
     name: "Quick",
     blurb: "Fast & light — everyday questions and quick drafts. Uses the fewest tokens.",
-    // Llama 3.3 70B leads: fast on Groq AND warm/conversational. gpt-oss is a terse
-    // last-resort fallback only.
     routes: [
-      { provider: "groq", model: "llama-3.3-70b-versatile" },
-      { provider: "google", model: "gemini-flash-latest" },
-      { provider: "groq", model: "openai/gpt-oss-20b" },
+      QWEN_FAST,
+      { provider: "groq", model: "openai/gpt-oss-20b", extra: { reasoning_effort: "low" } },
+      GEMINI_FLASH,
     ],
+    patience: { aliveMs: 5_000, answerMs: 8_000 },
   },
   {
     id: "balanced",
     name: "Balanced",
     blurb: "A strong all-rounder for most tasks — the best default.",
-    routes: [
-      { provider: "groq", model: "llama-3.3-70b-versatile" },
-      { provider: "google", model: "gemini-flash-latest" },
-      { provider: "groq", model: "openai/gpt-oss-120b" },
-    ],
+    routes: [GPT_OSS_120B("low"), QWEN_FAST, GEMINI_FLASH],
+    patience: { aliveMs: 6_000, answerMs: 10_000 },
   },
   {
     id: "smart",
     name: "Smart",
     blurb: "A bigger model for harder questions, writing and analysis.",
-    // Big NVIDIA models first; always falls back to the warm Llama 3.3 70B (known-good
-    // on Groq) before the terse gpt-oss, so quality stays high even if NVIDIA drifts.
-    routes: [
-      { provider: "nvidia", model: "meta/llama-3.1-405b-instruct" },
-      { provider: "nvidia", model: "deepseek-ai/deepseek-v3" },
-      { provider: "google", model: "gemini-pro-latest" },
-      { provider: "groq", model: "llama-3.3-70b-versatile" },
-      { provider: "groq", model: "openai/gpt-oss-120b" },
-    ],
+    routes: [NEMOTRON_ULTRA(false), KIMI_PRO, GPT_OSS_120B("medium", 4096), GEMINI_FLASH],
+    patience: { aliveMs: 8_000, answerMs: 18_000 },
   },
   {
     id: "max",
     name: "Max",
     blurb: "Deepest reasoning — coding, maths and tricky problems. Slower, costs the most.",
-    routes: [
-      { provider: "nvidia", model: "deepseek-ai/deepseek-r1" },
-      { provider: "nvidia", model: "meta/llama-3.1-405b-instruct" },
-      { provider: "google", model: "gemini-pro-latest" },
-      { provider: "groq", model: "llama-3.3-70b-versatile" },
-      { provider: "groq", model: "openai/gpt-oss-120b" },
-    ],
+    routes: [NEMOTRON_ULTRA(true), KIMI_PRO, GPT_OSS_120B("high", 4096), GEMINI_FLASH],
+    patience: { aliveMs: 10_000, answerMs: 30_000 },
   },
 ];
 
-/* Coding-strong FREE routes, tried FIRST in Code mode, then the effort tier's routes
-   as a safety net. All free; unknown ids fall through harmlessly (gateway exhausts
-   every route), so even if one drifts a code answer still comes back. */
-export const CODE_ROUTES: Route[] = [
-  { provider: "nvidia", model: "qwen/qwen2.5-coder-32b-instruct" },
-  { provider: "nvidia", model: "deepseek-ai/deepseek-v3" },
-  { provider: "groq", model: "qwen/qwen3-32b" },
-  { provider: "groq", model: "llama-3.3-70b-versatile" },
-];
+/* Code mode. Quick and Balanced lead with the best fast coder; Smart and Max already lead
+   with the strongest models available, so they keep their own order. */
+export function codeRoutes(tier: EffortTier): Route[] {
+  if (tier.id === "smart" || tier.id === "max") return tier.routes;
+  return [GPT_OSS_120B("medium", 4096), ...tier.routes];
+}
 
 export const DEFAULT_EFFORT: EffortId = "balanced";
 

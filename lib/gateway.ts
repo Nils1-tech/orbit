@@ -138,92 +138,247 @@ const MAX_OUTPUT_TOKENS = Number(process.env.ORBIT_MAX_OUTPUT_TOKENS || 2048);
 // A touch of warmth so replies read naturally rather than flat/robotic.
 const TEMPERATURE = Number(process.env.ORBIT_TEMPERATURE || 0.7);
 
-async function openResponse(route: Route, messages: ChatMsg[]): Promise<Response> {
+type Delta = { kind: "thinking" } | { kind: "text"; text: string };
+
+/* Parse an OpenAI-style SSE body into deltas. "thinking" marks reasoning the user never
+   sees, whether it arrives in its own field or inline as <think>…</think>; it matters
+   only as proof that the model is alive. */
+async function* readDeltas(resp: Response): AsyncGenerator<Delta> {
+  const reader = resp.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  // Inline <think> can only open a reply, so decide once, at the start.
+  let state: "start" | "thinking" | "text" = "start";
+  let held = "";
+
+  function* onText(text: string): Generator<Delta> {
+    if (state === "text") {
+      yield { kind: "text", text };
+      return;
+    }
+    held += text;
+    if (state === "start") {
+      const lead = held.trimStart();
+      if (lead.length < 7 && "<think>".startsWith(lead)) return; // can't tell yet
+      if (!lead.startsWith("<think>")) {
+        state = "text";
+        yield { kind: "text", text: held };
+        return;
+      }
+      state = "thinking";
+    }
+    const end = held.indexOf("</think>");
+    if (end === -1) {
+      yield { kind: "thinking" };
+      return;
+    }
+    state = "text";
+    const rest = held.slice(end + "</think>".length).trimStart();
+    if (rest) yield { kind: "text", text: rest };
+  }
+
+  function* onLine(line: string): Generator<Delta> {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) return;
+    const data = trimmed.slice(5).trim();
+    if (!data || data === "[DONE]") return;
+    let json: {
+      error?: unknown;
+      choices?: { delta?: { content?: string; reasoning?: string; reasoning_content?: string } }[];
+    };
+    try {
+      json = JSON.parse(data);
+    } catch {
+      return; // keep-alive / malformed frame
+    }
+    if (json.error) throw new Error("provider error mid-stream");
+    const delta = json.choices?.[0]?.delta;
+    if (delta?.reasoning || delta?.reasoning_content) yield { kind: "thinking" };
+    if (delta?.content) yield* onText(delta.content);
+  }
+
+  while (true) {
+    const { done, value } = await reader.read();
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = done ? "" : lines.pop() || "";
+    for (const line of lines) yield* onLine(line);
+    if (done) break;
+  }
+  if (state === "start" && held) yield { kind: "text", text: held };
+}
+
+/** How long to wait on one model before trying the next. */
+export type Patience = {
+  /** Any sign of life (first event, including hidden reasoning). */
+  aliveMs: number;
+  /** First visible word. */
+  answerMs: number;
+};
+
+const DEFAULT_PATIENCE: Patience = { aliveMs: 6_000, answerMs: 10_000 };
+// Once a reply is streaming, a silence this long means the provider has died.
+const IDLE_MS = 20_000;
+// Time kept back so a backup model can still answer after slow ones are given up on.
+const RESERVE_MS = 12_000;
+
+type Opened =
+  | { ok: true; stream: AsyncGenerator<string> }
+  | { ok: false; reason: string; message: string };
+
+/* Open one route and wait for its first visible word. Only then is it "the" answer, so a
+   model that hangs, or spends its whole budget thinking, falls through to the next one. */
+async function openRoute(
+  route: Route,
+  messages: ChatMsg[],
+  patience: Patience,
+  deadline: number,
+): Promise<Opened> {
   const cfg = PROVIDERS[route.provider];
-  const key = providerKey(route.provider);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${key}`,
+    Authorization: `Bearer ${providerKey(route.provider)}`,
   };
   if (route.provider === "openrouter") {
     headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_SITE_URL || "https://orbit.app";
     headers["X-Title"] = "Orbit";
   }
-  return fetch(`${cfg.baseURL}/chat/completions`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: route.model,
-      messages,
-      stream: true,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      temperature: TEMPERATURE,
-    }),
-    // A hung provider must not stall the whole request — time out and fall through.
-    signal: AbortSignal.timeout(25_000),
-  });
-}
 
-async function* streamFromResponse(resp: Response): AsyncGenerator<string> {
-  const reader = resp.body!.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() || "";
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const data = trimmed.slice(5).trim();
-      if (data === "[DONE]") return;
-      try {
-        const json = JSON.parse(data);
-        const delta = json.choices?.[0]?.delta?.content;
-        if (delta) yield delta as string;
-      } catch {
-        /* ignore keep-alive / partial frames */
-      }
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUpIn = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => abort.abort(), Math.max(0, ms));
+  };
+  const started = Date.now();
+  const answerMs = Math.min(patience.answerMs, Math.max(5_000, deadline - started - RESERVE_MS));
+
+  try {
+    giveUpIn(Math.min(patience.aliveMs, answerMs));
+    const resp = await fetch(`${cfg.baseURL}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: route.model,
+        messages,
+        stream: true,
+        max_tokens: route.maxTokens ?? MAX_OUTPUT_TOKENS,
+        temperature: TEMPERATURE,
+        ...route.extra,
+      }),
+      signal: abort.signal,
+    });
+    if (!resp.ok || !resp.body) {
+      const detail = await resp.text().catch(() => "");
+      clearTimeout(timer);
+      return {
+        ok: false,
+        reason: String(resp.status),
+        message: `${cfg.label} error ${resp.status}: ${detail.slice(0, 200)}`,
+      };
     }
+
+    const deltas = readDeltas(resp);
+    let alive = false;
+    let first = "";
+    while (!first.trim()) {
+      const { done, value } = await deltas.next();
+      if (done) {
+        clearTimeout(timer);
+        return { ok: false, reason: "empty", message: `${cfg.label}: empty reply` };
+      }
+      if (!alive) {
+        alive = true;
+        giveUpIn(answerMs - (Date.now() - started));
+      }
+      if (value.kind === "text") first += value.text;
+    }
+
+    const stream = async function* (): AsyncGenerator<string> {
+      try {
+        giveUpIn(IDLE_MS);
+        yield first;
+        while (true) {
+          giveUpIn(IDLE_MS);
+          const { done, value } = await deltas.next();
+          if (done) return;
+          if (value.kind === "text") yield value.text;
+          if (Date.now() > deadline) {
+            yield `\n\n[This reply hit Orbit's time limit. Say "continue" to get the rest.]`;
+            return;
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+        abort.abort(); // stop the provider if the reader left early
+      }
+    };
+    return { ok: true, stream: stream() };
+  } catch (e) {
+    clearTimeout(timer);
+    const timedOut = abort.signal.aborted;
+    return {
+      ok: false,
+      reason: timedOut ? "timeout" : "network",
+      message: `${cfg.label}: ${timedOut ? "timed out" : e instanceof Error ? e.message : "request failed"}`,
+    };
   }
 }
 
-export type OpenResult =
-  | { kind: "stream"; route: Route; stream: AsyncGenerator<string> }
-  | { kind: "error"; message: string }
-  | { kind: "nokey" };
+/* Remember routes that just failed, so one dead model doesn't slow down every message.
+   Per server instance and short-lived; a resting route is still used as a last resort. */
+const _restUntil = new Map<string, number>();
+const routeKey = (r: Route) => `${r.provider}|${r.model}`;
+function restMs(reason: string): number {
+  if (["401", "403", "404", "410"].includes(reason)) return 10 * 60_000; // gone or not allowed
+  if (reason === "timeout") return 3 * 60_000;
+  if (reason === "429" || reason === "network" || reason.startsWith("5")) return 60_000;
+  return 0; // e.g. 400/413: this one request was the problem, not the model
+}
 
-/* Try each configured route in order. The FIRST route whose request returns OK wins,
-   and we know which one before any bytes stream — so the response label is accurate.
-   On ANY failure we try the next route: routes can span different providers (Groq →
-   Gemini → NVIDIA …), so a transient 5xx/overload, a rate limit, a stale model id, an
-   auth error on ONE provider must never stop us from trying the others. We exhaust every
-   configured route so a level always answers if any provider can. Returns "nokey" when
-   no route's provider key is set, "error" (with the last provider's message) if all fail. */
-export async function openChatStream(routes: Route[], messages: ChatMsg[]): Promise<OpenResult> {
-  const configured = routes.filter(routeConfigured);
-  if (configured.length === 0) return { kind: "nokey" };
+/** One entry per model tried, e.g. "0:404 2:ok". Positions only, never model names. */
+type Attempts = { attempts: string[] };
+export type OpenResult =
+  | ({ kind: "stream"; route: Route; stream: AsyncGenerator<string> } & Attempts)
+  | ({ kind: "error"; message: string } & Attempts)
+  | ({ kind: "nokey" } & Attempts);
+
+/* Try each configured route in order; the first to produce a visible word wins, and we know
+   which before any bytes reach the user. ANY failure moves on to the next route: they span
+   providers, so an outage, rate limit, retired id or bad key on one must not stop the rest.
+   Returns "nokey" when no route's key is set, "error" when every route fails. */
+export async function openChatStream(
+  routes: Route[],
+  messages: ChatMsg[],
+  opts: { patience?: Patience; deadline?: number } = {},
+): Promise<OpenResult> {
+  const attempts: string[] = [];
+  const configured = routes.map((route, i) => ({ route, i })).filter((x) => routeConfigured(x.route));
+  if (configured.length === 0) return { kind: "nokey", attempts };
+
+  const resting = (r: Route) => (_restUntil.get(routeKey(r)) ?? 0) > Date.now();
+  const ordered = [
+    ...configured.filter((x) => !resting(x.route)),
+    ...configured.filter((x) => resting(x.route)),
+  ];
+  const deadline = opts.deadline ?? Date.now() + 55_000;
 
   let lastError = "";
-  for (const route of configured) {
-    const label = PROVIDERS[route.provider].label;
-    let resp: Response;
-    try {
-      resp = await openResponse(route, messages);
-    } catch (e) {
-      lastError = `${label}: ${e instanceof Error ? e.message : "request failed"}`;
-      continue; // network error / timeout → try next route
+  for (const { route, i } of ordered) {
+    if (attempts.length > 0 && Date.now() > deadline) break;
+    const opened = await openRoute(route, messages, opts.patience ?? DEFAULT_PATIENCE, deadline);
+    if (opened.ok) {
+      _restUntil.delete(routeKey(route));
+      attempts.push(`${i}:ok`);
+      return { kind: "stream", route, stream: opened.stream, attempts };
     }
-    if (resp.ok && resp.body) {
-      return { kind: "stream", route, stream: streamFromResponse(resp) };
-    }
-    const detail = await resp.text().catch(() => "");
-    lastError = `${label} error ${resp.status}: ${detail.slice(0, 200)}`;
-    continue; // any HTTP error → try the next route
+    attempts.push(`${i}:${opened.reason}`);
+    lastError = opened.message;
+    const rest = restMs(opened.reason);
+    if (rest) _restUntil.set(routeKey(route), Date.now() + rest);
+    console.warn(`[orbit] ${route.model} skipped (${opened.reason}): ${opened.message}`);
   }
-  return { kind: "error", message: lastError || "No model could be reached." };
+  return { kind: "error", message: lastError || "No model could be reached.", attempts };
 }
 
 /* --- Clearly-labeled mock, used only when NO provider key is configured --- */
