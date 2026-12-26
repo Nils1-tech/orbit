@@ -38,9 +38,13 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   • Google Custom Search — needs BOTH `GOOGLE_SEARCH_API_KEY` + `GOOGLE_SEARCH_CX`. Bigger free tier:
     100 queries/day (~3,000/mo). Preferred when both keys are present.
   • Tavily — `ORBIT_SEARCH_API_KEY`. Free tier ~1,000/mo, AI-ready results, no CX id needed.
-  `webSearch(q)` uses Google if configured, else Tavily, else returns [] (all failures → []). In
-  Research mode, when a model will answer AND a provider is configured, `/api/chat` runs
-  `webSearch(lastUser)`, appends a numbered grounding block to the system prompt (model cites inline
+  `webSearch(q)` uses Google if configured, else Tavily, else returns [] (all failures → []).
+  AUTO SEARCH (Everyday): each mode has `search: "always" | "auto" | "never"`. "auto" searches only when
+  `searchPlan()` in `lib/freshness.ts` (word rules, no model call) says the question needs current info.
+  Bias to NOT searching: the free quota is ~1,000/month. Repeats within 15 min reuse results. A question
+  naming a website accepts only results from or naming that site. Nothing found → `nothingFoundNote()`.
+  When a model will answer AND a provider is configured, `/api/chat` runs
+  `webSearch(query)`, appends a numbered grounding block to the system prompt (model cites inline
   [1],[2]… from REAL retrieved URLs only), and returns the sources via `X-Orbit-Citations` (JSON).
   The chat Bubble renders a "Sources" list. No key → answers from the model's own knowledge with the
   honest "search not connected" note; search failures fall back the same way (never fabricated

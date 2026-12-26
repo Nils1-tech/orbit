@@ -10,8 +10,9 @@ export type Mode = {
   accent: "clay" | "sky" | "sage" | "ink";
   /** Starter prompt cards shown on an empty conversation. */
   starters: string[];
-  /** Whether this mode performs web search before answering. */
-  usesSearch: boolean;
+  /** Web search before answering: every time, only when the question needs current
+      information (lib/freshness.ts), or never. */
+  search: "always" | "auto" | "never";
 };
 
 /* Orbit's voice, prepended to every mode. Kept short on purpose: it is sent with every
@@ -62,7 +63,7 @@ export const MODES: Record<ModeId, Mode> = {
     name: "Everyday",
     tagline: "Write, summarize, brainstorm, and plan.",
     accent: "clay",
-    usesSearch: false,
+    search: "auto",
     system: build(
       `Right now you're in Everyday mode — the user's go-to for work and life. ` +
         `Help them draft and revise writing, summarize material they provide, brainstorm ideas, ` +
@@ -81,7 +82,7 @@ export const MODES: Record<ModeId, Mode> = {
     name: "Research",
     tagline: "Answer questions using real web sources.",
     accent: "sky",
-    usesSearch: true,
+    search: "always",
     system: build(
       `Right now you're in Research mode. When web results are provided, base your answer on them ` +
         `and cite them with clickable links; when they aren't, answer from your own knowledge and say so. ` +
@@ -100,7 +101,7 @@ export const MODES: Record<ModeId, Mode> = {
     name: "Study",
     tagline: "Understand topics, summarize, and quiz yourself.",
     accent: "sage",
-    usesSearch: false,
+    search: "never",
     system: build(
       `Right now you're in Study mode — a patient, encouraging tutor. Explain ideas simply and build up ` +
         `from what the learner already knows. You can summarize text they provide, generate flashcards or ` +
@@ -119,7 +120,7 @@ export const MODES: Record<ModeId, Mode> = {
     name: "Code",
     tagline: "Write, explain, fix and review code.",
     accent: "ink",
-    usesSearch: false,
+    search: "never",
     system: build(
       `Right now you're in Code mode — an expert pair programmer. Write correct, complete, idiomatic ` +
         `code and explain it briefly. ALWAYS put code in fenced Markdown blocks with a language tag ` +

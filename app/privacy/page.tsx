@@ -60,6 +60,10 @@ export default function PrivacyPage() {
         providers process the data needed to return a result, under their own privacy terms. We don&apos;t
         control their practices, so review their policies if that matters to you.
       </p>
+      <p>
+        Web search sends your question to a search provider. It runs for every message in Research mode, and in
+        Everyday mode only when a question needs current information, such as prices, weather or news.
+      </p>
 
       <h2>4. Storage, sync &amp; hosting</h2>
       <p>

@@ -1,0 +1,102 @@
+/* Does this question need the web? Everyday mode searches only when the answer changes over
+   time, because the free search tier is small (about 1,000 a month). Rules, not a model
+   call, so it costs nothing. When unsure, don't search. */
+
+export type SearchPlan = {
+  query: string;
+  /** Set when the question is about one website: only that site's results count. */
+  site?: string;
+};
+
+const EXPLICIT =
+  /\b(search (the )?(web|internet|online|net)|google (it|this|karo|karke|kar ke|kar lo)|look (it |this |that )?up online|check online|(web|internet|net|online|google) (pe|par|se|me|mein) (dekho|dekh|dhundo|dhoondo|search|check)|search (karo|karke|kar ke|kar lo))\b/i;
+
+// Writing and editing jobs work on what the person gives us, whatever words they contain.
+const DRAFTING =
+  /^\W*((please|pls|can you|could you|help me|i want you to)\s+)*(to\s+)?(write|draft|rewrite|rephrase|summari[sz]e|translate|proofread|compose|shorten|paraphrase|edit|correct)\b|\b(likho|likh do|likhdo|likh ke do|translate kar(o| do)|rewrite kar(o| do)|summary bana(o| do))\b/i;
+
+const COMMODITY =
+  "gold|silver|sona|sone|chandi|petrol|diesel|cng|lpg|cylinder|dollar|usd|euro|pound|dirham|bitcoin|btc|ethereum|crypto|onion|tomato|pyaz|tamatar";
+const PRICE = "price|prices|rate|rates|bhav|bhaav|kimat|keemat|qeemat|daam|kitna|kitne|kitni|value|cost";
+const OFFICE = "ceo|president|prime minister|chief minister|pm|cm|governor|chairman|captain|coach|rashtrapati|pradhan mantri|mukhyamantri";
+const PRODUCT =
+  "phone|phones|mobile|mobiles|smartphone|smartphones|laptop|laptops|tablet|tv|earbuds|headphones|smartwatch|car|cars|bike|bikes|scooter|camera|ac|fridge|credit card|credit cards|mutual fund|mutual funds|fd|broadband|recharge plan";
+
+// Enough on their own: the answer is different every day or week.
+const LIVE = [
+  new RegExp(`\\b(${COMMODITY})\\b.{0,25}\\b(${PRICE})\\b`, "i"),
+  new RegExp(`\\b(price|prices|rate|rates|bhav|kimat|keemat|daam)\\b.{0,15}\\b(${COMMODITY})\\b`, "i"),
+  /\b(share|stock) (price|market)\b|\b(nifty|sensex|exchange rate|repo rate|live score|breaking news|headlines|admit card|exam date|election results?|release date|bank holidays?)\b/i,
+  /\b(weather|mausam|temperature|barish|rain|aqi)\b.{0,30}\b(today|tonight|tomorrow|now|forecast|this|aaj|kal|abhi|kaisa|kaisi|hogi|hoga)\b|\b(today|tonight|tomorrow|aaj|kal|abhi)\b.{0,30}\b(weather|mausam|temperature|barish|rain|aqi)\b|\bweather (in|at|for)\b/i,
+  /\b(who (just )?won|who is winning|kaun jeeta|kon jeeta|kisne jeeta|score kya)\b/i,
+  /\b(kab (release|launch|aayega|aayegi|aa raha|aa rahi)|when (is|does|will) .{1,50}\b(release|releasing|launch|launching|come out|coming out))\b/i,
+  new RegExp(`\\b(who is|who's|whos|current|abhi ka|naya|new)\\b.{0,30}\\b(${OFFICE})\\b|\\b(${OFFICE})\\b.{0,20}\\b(kaun|kon) (hai|h)\\b`, "i"),
+  new RegExp(`\\b(best|top|sabse (accha|acha|achha|sasta|badhiya)|budget)\\b.{0,30}\\b(${PRODUCT})\\b`, "i"),
+  /मौसम|(सोन|चांदी|चाँदी|पेट्रोल|डीज़?ल|डॉलर|प्याज).{0,20}(भाव|रेट|दाम|कीमत|क़ीमत)|(आज|अभी|ताज़ा|ताजा).{0,30}(भाव|रेट|दाम|कीमत|खबर|ख़बर|समाचार|मैच|स्कोर)|(कौन|किसने) जीत|(प्रधानमंत्री|मुख्यमंत्री|राष्ट्रपति) कौन/,
+];
+
+// Need both a "now" word and a subject that moves.
+const RECENT = /\b(latest|newest|recent|recently|upcoming|right now|currently|as of now|this (week|weekend|month|year|season)|these days|nowadays|taaza|taza|aaj ?kal|iss? (hafte|mahine|saal))\b/i;
+const TODAY = /\b(today|todays|today's|tonight|yesterday|tomorrow|aaj|kal|abhi|current)\b/i;
+const MOVES =
+  /\b(news|khabar|khabrein|price|prices|rate|rates|bhav|kimat|keemat|daam|market|match|matches|score|ipl|cricket|football|stocks?|shares?|ipo|holiday|traffic|strike|sale|offers?)\b/i;
+const MOVES_SLOWLY =
+  /\b(movies?|films?|series|shows?|laws?|rules?|schemes?|yojana|policy|tax|slabs?|versions?|models?|ai|elections?|war|jobs?|vacancy|vacancies|bharti|trends?|trending|startups?|funding|developments?|research|technology|tech|government|sarkar|visa|interest)\b/i;
+const PERSONAL = /\b(my|mera|meri|mere|apna|apni|apne|our|hamara|hamari|hamare)\b/i;
+
+const DOMAIN =
+  /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|in|org|net|io|ai|co|app|dev|edu|gov|info|shop|store|xyz|online|site|tech|me|uk|us))(?![\w@-])/i;
+
+/** The website a message asks about, if it names one. */
+export function siteIn(text: string): string | undefined {
+  return text.match(DOMAIN)?.[1].toLowerCase();
+}
+
+/** Would a good answer to this message need current information? */
+export function needsWeb(text: string, now = new Date()): boolean {
+  const t = text.trim().replace(/[’‘]/g, "'");
+  if (EXPLICIT.test(t)) return true;
+  // Long messages are pasted material to work on, not a lookup.
+  if (t.length > 400 || DRAFTING.test(t)) return false;
+  if (siteIn(t)) return true;
+  if (LIVE.some((re) => re.test(t))) return true;
+  if (PERSONAL.test(t)) return false;
+
+  const thisYear = now.getUTCFullYear();
+  const recent = RECENT.test(t) || (t.match(/\b20\d\d\b/g) ?? []).some((y) => Number(y) >= thisYear);
+  if (/\b(latest|newest)\b/i.test(t)) return true;
+  if (recent) return MOVES.test(t) || MOVES_SLOWLY.test(t);
+  return TODAY.test(t) && MOVES.test(t);
+}
+
+const FOLLOW_UP = /^(aur|and|or|ya|what about|how about)\b/i;
+
+/** What to search for, or null when the web isn't needed. */
+export function searchPlan(
+  messages: { role: string; content: string }[],
+  opts: { always: boolean; timeZone?: string; now?: Date },
+): SearchPlan | null {
+  const asked = messages.filter((m) => m.role === "user").map((m) => m.content.trim());
+  const last = asked.at(-1) ?? "";
+  if (!last) return null;
+  const now = opts.now ?? new Date();
+  const before = asked.at(-2) ?? "";
+  const words = last.split(/\s+/).length;
+
+  // "And silver?" or "google it" only make sense with the question before them.
+  const leansOnPrevious =
+    !!before && words <= 7 && !siteIn(last) &&
+    ((FOLLOW_UP.test(last) && needsWeb(before, now)) || EXPLICIT.test(last));
+
+  if (!opts.always && !leansOnPrevious && !needsWeb(last, now)) return null;
+
+  const site = siteIn(last);
+  const text = (leansOnPrevious ? `${before.slice(0, 200)} ${last}` : last).replace(/\s+/g, " ").slice(0, 300);
+  if (site || opts.always) return { query: text, site };
+  // Pin time-sensitive questions to today, or old pages win.
+  const date = now.toLocaleDateString("en-GB", {
+    ...(TODAY.test(text) ? { day: "numeric" as const } : {}),
+    month: "long", year: "numeric", timeZone: opts.timeZone ?? "UTC",
+  });
+  return { query: `${text} ${date}` };
+}

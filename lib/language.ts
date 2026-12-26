@@ -50,13 +50,20 @@ const LANGUAGE_NOTE: Record<ReplyLanguage, string> = {
    phrase, were copied word for word into unrelated replies. */
 
 /** The last lines of every system prompt: today's date and the language to reply in. */
-export function replyNotes(lastUser: string, now = new Date()): string {
+export function replyNotes(
+  lastUser: string,
+  { now = new Date(), timeZone = "UTC", searched = false }: { now?: Date; timeZone?: string; searched?: boolean } = {},
+): string {
   const today = now.toLocaleDateString("en-GB", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone,
   });
   return (
-    `\n\nToday is ${today}. What you learned in training may be older than that; if the answer depends on ` +
-    `recent facts such as prices, news or versions, say that it may have changed.\n` +
+    `\n\nToday is ${today}. ` +
+    (searched
+      ? ""
+      : `What you learned in training may be older than that; if the answer depends on recent facts such ` +
+        `as prices, news or versions, say that it may have changed.`) +
+    `\n` +
     `${LANGUAGE_NOTE[detectLanguage(lastUser)]} If they ask for a different language, use that one.`
   );
 }

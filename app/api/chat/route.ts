@@ -9,7 +9,8 @@ import { messagesTokens } from "@/lib/tokens";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { effortAllowed, METERED } from "@/lib/plans";
-import { searchConfigured, webSearch, toCitations, groundingBlock } from "@/lib/search";
+import { searchConfigured, webSearch, toCitations, groundingBlock, nothingFoundNote } from "@/lib/search";
+import { searchPlan } from "@/lib/freshness";
 import type { ChatRequest, Citation } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -47,6 +48,17 @@ function bad(status: number, message: string) {
 /** Header-safe: headers must be latin-1; encode anything else. */
 function h(value: string): string {
   return encodeURIComponent(value);
+}
+
+/** The caller's time zone, so "today" is right for them. Vercel sets this header. */
+function callerTimeZone(req: NextRequest): string {
+  const tz = req.headers.get("x-vercel-ip-timezone") || "UTC";
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return tz;
+  } catch {
+    return "UTC";
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -141,17 +153,21 @@ export async function POST(req: NextRequest) {
     quota = { used: q.used, limit: q.limit, remaining: q.remaining };
   }
 
-  // --- Research mode: ground the answer in real web results (honest citations) ---
-  // Only when a model will actually answer and a search key is configured; on any
-  // failure we fall back to a normal answer with no sources (never fabricated).
+  // --- Web search: always in Research, only for time-sensitive questions in Everyday ---
+  // Only real retrieved pages become citations. If a search finds nothing, the model is told
+  // to say so rather than answer from memory as if it had checked.
+  const timeZone = callerTimeZone(req);
   let citations: Citation[] = [];
   let groundNote = "";
-  if (providerOn && mode.usesSearch && searchConfigured() && lastUser.trim()) {
-    const results = await webSearch(lastUser, 4);
-    if (results.length) {
-      citations = toCitations(results);
-      groundNote = "\n\n" + groundingBlock(lastUser, results);
-    }
+  const webPlan =
+    providerOn && mode.search !== "never" && searchConfigured()
+      ? searchPlan(messages, { always: mode.search === "always", timeZone })
+      : null;
+  if (webPlan) {
+    const results = await webSearch(webPlan.query, { maxResults: 4, site: webPlan.site });
+    citations = toCitations(results);
+    groundNote =
+      "\n\n" + (results.length ? groundingBlock(webPlan.query, results) : nothingFoundNote(webPlan.site));
   }
 
   // --- Smart memory: trim history to a token budget before sending ---
@@ -163,7 +179,7 @@ export async function POST(req: NextRequest) {
   const personal = personalizationBlock(body.profile);
 
   // Today's date and the language to answer in. Goes last, where models follow it best.
-  const notes = replyNotes(lastUser);
+  const notes = replyNotes(lastUser, { timeZone, searched: !!webPlan });
 
   // --- Natural length by default (persona governs it); only nudge on Expand ---
   const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + groundNote + notes;
@@ -181,16 +197,19 @@ export async function POST(req: NextRequest) {
   const openOpts = { patience: tier.patience, deadline };
   let opened = await openChatStream(routes, chatMessages, openOpts);
 
-  // If a GROUNDED (research) prompt couldn't be answered by any route, the extra
-  // web-results block may have pushed a free model over its limit — retry once with
-  // just the conversation so the user still gets an answer (real sources still shown).
-  if (opened.kind === "error" && groundNote) {
+  // If a GROUNDED prompt couldn't be answered by any route, the extra web-results block may
+  // have pushed a free model over its limit — retry once without it. That answer doesn't use
+  // the web results, so it must not show them as its sources.
+  if (opened.kind === "error" && citations.length) {
     const plain: ChatMsg[] = [
-      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + notes },
+      { role: "system", content: mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + "\n\n" + nothingFoundNote() + notes },
       ...trim.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
     const retry = await openChatStream(routes, plain, openOpts);
-    if (retry.kind === "stream") opened = retry;
+    if (retry.kind === "stream") {
+      opened = retry;
+      citations = [];
+    }
   }
 
   if (opened.kind === "error") {
@@ -237,7 +256,7 @@ export async function POST(req: NextRequest) {
       "Cache-Control": "no-store",
       "X-Orbit-Mock": isMock ? "1" : "0",
       "X-Orbit-Model": h(modelLabel),
-      "X-Orbit-Reason": h(""),
+      "X-Orbit-Reason": h(mode.search === "auto" && citations.length ? "Checked the web" : ""),
       "X-Orbit-Saved": String(Math.max(0, savedTokens)),
       "X-Orbit-Plan": plan.id,
       "X-Orbit-Used": String(quota.used),

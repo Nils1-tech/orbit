@@ -30,7 +30,7 @@ const MODES = [
     name: "Research",
     color: "text-sky-500",
     ring: "bg-sky-100",
-    desc: "Ask real questions and get structured answers. Real web sources with citations are on the way.",
+    desc: "Ask real questions and get structured answers from the live web, with sources you can open.",
   },
   {
     icon: GraduationCap,
