@@ -119,7 +119,7 @@ export function voicesPrompt(b: Business, brief: string, pasted: string): Ask {
     b,
     `The owner pasted what real customers wrote: reviews, chats or comments. Find out why people buy and what holds them back, in their own words. ${JSON_ONLY} Keys:
 "words": array of up to 10 telling phrases. Each has "quote" (3 to 20 words copied exactly as pasted, in the customer's own language and spelling, unchanged) and "about" (exactly one of ${ABOUT.map((t) => `"${t}"`).join(", ")}). Skip greetings, addresses, order details and anything the shop itself wrote
-"moments": array of up to 5 situations that made someone buy. Each has "moment" (the occasion, the person it was for, or the problem that sent them looking, in a few words) and "quote" (the exact pasted words that show it). What they liked or disliked afterwards is not a moment. Only situations a customer really mentions; an empty array if there are none
+"moments": array of up to 4 things going on in a customer's life that made them buy: an event, a person to buy for, a problem to solve. Each has "moment" (that event, person or problem in a few words, in the language asked for) and "quote" (the exact pasted words that show it). Leave out opinions of the product, comparisons with other shops, requests and complaints, because those belong in "words". An empty array if nobody says why they bought
 "ideas": array of 3 ad ideas for this business, one sentence each, each answering a worry or using a moment found above. Use only what this business offers: something customers ask for that is not in its details must not appear in an ad idea. Do not turn praise into a promise`,
     block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("customer_messages", pasted),
   );
@@ -128,7 +128,7 @@ export function voicesPrompt(b: Business, brief: string, pasted: string): Ask {
 export function topicsPrompt(b: Business, brief: string): Ask {
   return {
     system: `Pick topics whose reader numbers show when people care about what a business sells. ${JSON_ONLY} Keys:
-"topics": array of 6 titles of articles that exist on English Wikipedia, closest to the business first: the products themselves, then the exact need, exam, habit or hobby that makes people buy them. Each must be specific enough that mostly likely buyers look it up: never a whole school subject, science, industry or profession. No companies, people, places or festivals
+"topics": array of 6 titles of articles that exist on English Wikipedia, closest to the business first. The first two are the main product or service itself, under its everyday name. The rest are the exact need, exam, habit or hobby that makes people buy it, each specific enough that mostly likely buyers look it up: never a whole school subject, science, industry or profession. No companies, people, places or festivals
 "search": what buyers would type into Google to find this, 1 to 3 English words, no brand and no place`,
     user: `${block("business_details", details(b))}${block("brand_brief", knownFacts(brief))}`.trim(),
   };
@@ -139,7 +139,7 @@ export function trendsPrompt(b: Business, brief: string, today: string, numbers:
     b,
     `Tell the owner what the trends mean for them. Today is ${today}. The reader numbers are already worked out and correct; they show how much people look something up, which is interest, not sales. ${JSON_ONLY} Keys:
 "rising": array of up to 3 changes happening in this market now that this owner can use. A change is something newly growing, shrinking, starting or ending among buyers, not a general fact about the market or advice on starting a business. Each has "text" (one plain sentence for the owner, in the language asked for), "source" (the number of the web result that states it) and "quote" (5 to 25 words copied exactly from that result that prove it). Nothing older than about a year, nothing about a single company's news. An empty array if there is nothing good, which is better than something vague
-"season": one or two sentences on when interest rises and falls and what that means for this business; an empty string if there are no reader numbers
+"season": one or two sentences on when interest rises and falls and what that may mean for this business, worded as a hint, because readers are not always buyers; an empty string if there are no reader numbers
 "now": the one thing worth doing in the next four weeks, one or two concrete sentences that say which trend it follows from. If the coming weeks are usually quiet, use them to prepare or to serve existing customers
 "later": what to prepare for the next busy time and in which month to start, one sentence; an empty string if the material shows no busy time
 Every figure must come from the material below. Do not promise results.`,
