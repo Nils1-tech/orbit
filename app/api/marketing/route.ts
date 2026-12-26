@@ -217,7 +217,7 @@ export async function POST(req: Request) {
       voicesPrompt(b, brief, pasted),
       (raw, lastTry) => {
         const v = parseVoices(raw, pasted);
-        return v && (lastTry || (v.words.length > 0 && v.ideas.length >= 2)) ? v : null;
+        return v && (lastTry || (v.words.length > 0 && v.ideas.length >= 2 && mostlyIn([...v.ideas, ...v.moments.map((m) => m.moment)].join("\n"), b.language))) ? v : null;
       },
       deadline,
     );
@@ -233,19 +233,20 @@ export async function POST(req: Request) {
     const topics = picked ? await topicTrends(picked.topics) : [];
     const results = usable(news, own);
     if (!topics.length && !results.length) return fail(502, "Orbit couldn't get any trend data just now. Please try again in a moment.");
-    const numbers = topics.map(topicText).join("\n");
+    const numbers = topics.map((t) => topicText(t)).join("\n");
     const found = numbered(results);
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: callerTimeZone(req) });
     const material = [numbers, found, today, factsOf(b, brief), b.budget].join("\n");
     const made = await complete(
       trendsPrompt(b, brief, today, numbers, found),
       (raw, lastTry) => {
-        const t = parseTrends(raw, material, results.length);
-        return t && (lastTry || ((!topics.length || !!t.season) && mostlyIn(`${t.season}\n${t.now}`, b.language))) ? t : null;
+        const t = parseTrends(raw, material, results.map((r) => `${r.title}\n${r.snippet}`));
+        return t && (lastTry || ((!topics.length || !!t.season) && [`${t.season}\n${t.now}`, ...t.rising.map((r) => r.text)].every((x) => mostlyIn(x, b.language)))) ? t : null;
       },
       deadline,
     );
-    const trends: Trends | null = made && { ...made, topics, search: picked?.search || category, sources: toCitations(results) };
+    // With no busy season in the numbers, "prepare for" would be a guess.
+    const trends: Trends | null = made && { ...made, later: topics.some((t) => t.peaks.length) ? made.later : "", topics, search: picked?.search || category, sources: toCitations(results) };
     return trends ? reply(200, { trends }) : busy();
   }
 

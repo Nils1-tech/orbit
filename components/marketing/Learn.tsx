@@ -8,7 +8,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Points } from "@/components/marketing/Head";
 import { Box, CheckFirst, CopyButton } from "@/components/marketing/Results";
 import {
-  ABOUT, CHECK, LEAKS, MONTHS, changeLine, healthText, seasonLine, trendsText, voicesText,
+  ABOUT, CHECK, LEAKS, MONTHS, healthText, topicLines, trendsText, voicesText,
   type Answers, type Health, type Leak, type Topic, type Trends, type Voices,
 } from "@/lib/marketingLearn";
 import type { LanguageId } from "@/lib/marketing";
@@ -192,7 +192,7 @@ export function TrendsView({ trends }: { trends: Trends }) {
               {trends.topics.map((t) => (
                 <section key={t.title}>
                   <h4 className="font-medium text-ink"><a href={t.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{t.title}</a></h4>
-                  <p className="mt-1">{seasonLine(t)} {changeLine(t)}</p>
+                  <p className="mt-1">{topicLines(t)}</p>
                   <YearChart topic={t} />
                 </section>
               ))}

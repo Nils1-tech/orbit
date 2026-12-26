@@ -105,7 +105,8 @@ export type Topic = {
   index: number[];
   /** Months clearly above average, 0 = January. */
   peaks: number[];
-  /** Last three full months against the same three a year before, in percent. */
+  /** Growth of the last three full months over the same three a year before, in percent;
+   *  0 unless it is clear growth. */
   change: number;
   /** Readers in an average month of the last year. */
   views: number;
@@ -135,7 +136,10 @@ export function readTopic(title: string, url: string, months: MonthViews[], all:
   if (seen.some((s) => !s.length)) return null;
   const index = seen.map((s) => Math.round(middle(s) * 100) / 100);
   const peaks = index.map((v, i) => ({ v, i })).filter((x) => x.v >= 1.2).sort((a, b) => b.v - a.v).slice(0, 3).map((x) => x.i).sort((a, b) => a - b);
-  const change = Math.round((mean(share.slice(-3)) / mean(share.slice(-15, -12)) - 1) * 100);
+  // Falls are left out on purpose: articles on everyday topics are losing readers across the
+  // board, so a fall says something about Wikipedia, not about demand.
+  const grew = Math.round((mean(share.slice(-3)) / mean(share.slice(-15, -12)) - 1) * 100);
+  const change = grew >= 10 ? grew : 0;
   return { title, url, index, peaks, change, views };
 }
 
@@ -143,10 +147,15 @@ const and = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and $
 export const seasonLine = (t: Topic) => (t.peaks.length
   ? `Interest is highest in ${and(t.peaks.map((i) => `${MONTHS[i]} (${Math.round((t.index[i] - 1) * 100)}% above usual)`))}.`
   : "Interest stays about the same all year.");
-export const changeLine = (t: Topic) => (Math.abs(t.change) < 10
-  ? "The last 3 months are about the same as a year ago."
-  : `The last 3 months are ${Math.abs(t.change)}% ${t.change > 0 ? "higher" : "lower"} than a year ago.`);
-export const topicText = (t: Topic) => `${t.title}: ${seasonLine(t)} ${changeLine(t)}`;
+export const changeLine = (t: Topic) => (t.change >= 10 ? `It is growing: the last 3 months are ${t.change}% higher than a year ago.` : "");
+/** What the next two months are usually like. */
+export function comingLine(t: Topic, now = new Date()): string {
+  const [a, b] = [1, 2].map((n) => (now.getMonth() + n) % 12);
+  const p = Math.round(((t.index[a] + t.index[b]) / 2 - 1) * 100);
+  return `${MONTHS[a]} and ${MONTHS[b]} are usually ${Math.abs(p) < 5 ? "about average" : `${Math.abs(p)}% ${p > 0 ? "above" : "below"} usual`}.`;
+}
+export const topicLines = (t: Topic, now = new Date()) => [seasonLine(t), t.peaks.length > 0 && comingLine(t, now), changeLine(t)].filter(Boolean).join(" ");
+export const topicText = (t: Topic, now = new Date()) => `${t.title}: ${topicLines(t, now)}`;
 
 export function parseTopics(text: string): { topics: string[]; search: string } | null {
   const j = readJson(text);
@@ -154,13 +163,14 @@ export function parseTopics(text: string): { topics: string[]; search: string } 
   return topics.length ? { topics, search: str(j?.search, 60) } : null;
 }
 
-/** `material` is everything the figures may come from; `results` is how many web results there were. */
-export function parseTrends(text: string, material: string, results: number): Pick<Trends, "rising" | "season" | "now" | "later"> | null {
+/** `material` is everything the figures may come from; `results` are the texts of the web results,
+ *  and each change must be backed by words that are really in the one it names. */
+export function parseTrends(text: string, material: string, results: string[]): Pick<Trends, "rising" | "season" | "now" | "later"> | null {
   const j = readJson(text);
   if (!j) return null;
   const honest = (v: unknown, max: number) => { const s = str(v, max); return madeUpFigures(s, material, true).length ? "" : s; };
-  const rising = list(j.rising).map(obj).map((r) => ({ text: honest(r.text, 320).replace(/\s*\[\d+\]/g, ""), source: Number(r.source) }))
-    .filter((r) => r.text && Number.isInteger(r.source) && r.source >= 1 && r.source <= results).slice(0, 3);
+  const rising = list(j.rising).map(obj).map((r) => ({ text: honest(r.text, 320).replace(/\s*\[\d+\]/g, ""), source: Number(r.source), proof: quoter(results[Number(r.source) - 1] ?? "")(r.quote, 300) }))
+    .filter((r) => r.text && r.proof.split(/\s+/).length >= 4).slice(0, 3).map(({ text, source }) => ({ text, source }));
   const now = honest(j.now, 600);
   return now ? { rising, season: honest(j.season, 500), now, later: honest(j.later, 500) } : null;
 }

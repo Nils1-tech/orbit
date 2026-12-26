@@ -25,7 +25,8 @@ async function monthly(path: string, range: string): Promise<MonthViews[]> {
   return (data.items ?? []).map((i) => ({ at: `${i.timestamp?.slice(0, 4)}-${i.timestamp?.slice(4, 6)}`, views: Number(i.views) || 0 }));
 }
 
-/** Up to three of these topics that exist and have enough readers, best match first. */
+/** Up to three of these topics that exist and have enough readers: those with a busy season
+ *  first, because a flat line gives the owner nothing to act on. */
 export async function topicTrends(titles: string[], now = new Date()): Promise<Topic[]> {
   try {
     const query = new URLSearchParams({ action: "query", format: "json", formatversion: "2", redirects: "1", prop: "pageprops", ppprop: "disambiguation", titles: titles.join("|") });
@@ -48,9 +49,10 @@ export async function topicTrends(titles: string[], now = new Date()): Promise<T
       ...articles.map((t) => monthly(`per-article/en.wikipedia/all-access/user/${encodeURIComponent(t.replace(/ /g, "_"))}`, range).catch(() => [])),
     ]);
     const totals = new Map(all.map((m) => [m.at, m.views]));
-    return articles
+    const read = articles
       .map((t, i) => readTopic(t, `https://en.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, "_"))}`, each[i], totals))
-      .filter((t): t is Topic => !!t).slice(0, 3);
+      .filter((t): t is Topic => !!t);
+    return [...read.filter((t) => t.peaks.length), ...read.filter((t) => !t.peaks.length)].slice(0, 3);
   } catch (e) {
     console.warn(`[orbit] reader counts failed: ${e instanceof Error ? e.message : "unknown"}`);
     return [];
