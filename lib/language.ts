@@ -34,6 +34,13 @@ export function detectLanguage(text: string): ReplyLanguage {
     : "same";
 }
 
+/** Letters from an alphabet nobody asked for (Arabic, Chinese…), which models sometimes slip in.
+ *  Any that are in the source material, such as a business name, are fine. */
+export function strayScript(text: string, source: string): boolean {
+  const odd = text.match(/[^\p{Script=Latin}\p{Script=Devanagari}\p{Script=Common}\p{Script=Inherited}]/gu) ?? [];
+  return odd.some((c) => !source.includes(c));
+}
+
 /** Is a longer text mostly in this language? Looks at each full sentence or bullet. */
 export function mostlyIn(text: string, language: "hinglish" | "hindi" | "english"): boolean {
   const parts = text.split(/[\n.!?।|]+/).filter((p) => (p.match(/\p{L}+/gu)?.length ?? 0) >= 6);

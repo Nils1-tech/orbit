@@ -156,7 +156,7 @@ export const spokenSeconds = (text: string) => Math.round((text.trim().match(/\S
 /* ---------- Claims the owner never gave us ---------- */
 
 const PROMISES =
-  /(?<![\p{L}\p{M}])(free|muft|discount|chhoot|sale|cashback|refund|returns?|cash on delivery|cod|(?:home |free |same[- ]day )?delivery|online|hygien(?:e|ic)|organic|natural|pure|shuddh|handmade|sugar[- ]free|preservatives?|guaranteed?|warranty|certified|award[- ]winning|no\.? ?1|number one|lowest price|sabse sast[aei]|limited (?:time|stock|offer)|last chance|doctor[- ]recommended|clinically|डिलीवरी|ऑनलाइन|शुद्ध|मुफ़्त|मुफ्त|फ्री|छूट|डिस्काउंट|गारंटी|वारंटी|सबसे सस्त[ाेी])(?![\p{L}\p{M}])/giu;
+  /(?<![\p{L}\p{M}])(free|muft|discount|chhoot|sale|cashback|refund|returns?|cash on delivery|cod|(?:home |free |same[- ]day )?delivery|online|hygien(?:e|ic)|organic|natural|pure|shuddh|handmade|sugar[- ]free|preservatives?|guaranteed?|warranty|certified|award[- ]winning|no\.? ?1|number one|lowest price|sabse sast[aei]|limited (?:time|stock|offer|seats?|edition)|seemit|last chance|doctor[- ]recommended|clinically|डिलीवरी|ऑनलाइन|शुद्ध|मुफ़्त|मुफ्त|फ्री|छूट|डिस्काउंट|गारंटी|वारंटी|सीमित|सबसे सस्त[ाेी])(?![\p{L}\p{M}])/giu;
 const NUMBER = /(?:₹|rs\.? ?|\$)?\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:%|\+|k\b|lakh|star|off)?/giu;
 const digits = (s: string) => s.replace(/[^\d.]/g, "").replace(/\.0*$/, "");
 

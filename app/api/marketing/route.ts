@@ -5,7 +5,7 @@ import { callerTimeZone, clientIp, makeThrottle } from "@/lib/request";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { METERED } from "@/lib/plans";
-import { mostlyIn } from "@/lib/language";
+import { mostlyIn, strayScript } from "@/lib/language";
 import {
   GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, googleReady, parseAds, parseBrief, parsePlan, parseScript, scriptFits,
   type AdPack, type Business, type Step,
@@ -64,7 +64,8 @@ async function complete<T>(
       /* use what arrived, if it is usable */
     }
     routes = routes.filter((r) => r !== opened.route);
-    const value = read(raw, !routes.length || tries === 2 || Date.now() > deadline - 12_000);
+    const lastTry = !routes.length || tries === 2 || Date.now() > deadline - 12_000;
+    const value = !lastTry && strayScript(raw, prompt.user) ? null : read(raw, lastTry);
     if (value) return value;
     console.warn(`[orbit] marketing: unusable reply (${raw.length} chars), trying another model`);
   }
@@ -116,12 +117,13 @@ export async function POST(req: Request) {
   if (step === "research") {
     if (!searchConfigured()) return fail(503, "Web search isn't connected on this server, so Orbit can't research your market.");
     const category = brief.match(/^\s*category\s*:\s*(.+)$/im)?.[1].replace(/not known yet\.?/i, "").trim().slice(0, 80) || b.sells.slice(0, 80);
-    const country = new Intl.DisplayNames(["en"], { type: "region" }).of(req.headers.get("x-vercel-ip-country") || "IN") ?? "India";
-    const place = b.place || country;
+    // Their stated place wins; otherwise India for Hindi and Hinglish, else where they are.
+    const here = b.language === "english" ? req.headers.get("x-vercel-ip-country") || "IN" : "IN";
+    const place = b.place || (new Intl.DisplayNames(["en"], { type: "region" }).of(here) ?? "India");
     const year = new Date().toLocaleDateString("en", { year: "numeric", timeZone: callerTimeZone(req) });
     const found = await Promise.all([
       webSearch(`best ${category} brands and shops in ${place}`, { maxResults: 5 }),
-      webSearch(`what customers want when buying ${category} ${country} trends ${year}`, { maxResults: 4 }),
+      webSearch(`what customers want when choosing ${category} in ${place} ${year}`, { maxResults: 4 }),
     ]);
     const own = b.website ? publicUrl(b.website) : null;
     const results = usable(found.flat(), own);
