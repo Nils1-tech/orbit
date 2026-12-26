@@ -326,7 +326,13 @@ export function codeRoutes(tier: EffortTier): Route[] {
 
 /* Orbit Marketing. Compared on the same Hinglish ad and reel briefs (26 Dec 2026): Gemini Lite
    wrote the most natural copy and kept to the instructions; the rest are backups. */
-export const MARKETING_ROUTES: Route[] = [GEMINI_LITE, GPT_OSS_120B("medium", 4096), NEMOTRON_SUPER(false), QWEN_FAST];
+export const MARKETING_ROUTES: Route[] = [
+  // Hindi takes several times the tokens of English; a cut-off reply is unusable here.
+  { ...GEMINI_LITE, maxTokens: 6144 },
+  GPT_OSS_120B("medium", 4096),
+  { ...NEMOTRON_SUPER(false), maxTokens: 6144 },
+  { ...QWEN_FAST, maxTokens: 4096 },
+];
 export const MARKETING_PATIENCE = { aliveMs: 8_000, answerMs: 18_000 };
 
 export const DEFAULT_EFFORT: EffortId = "balanced";
