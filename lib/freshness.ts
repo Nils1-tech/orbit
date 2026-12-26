@@ -2,6 +2,8 @@
    time, because the free search tier is small (about 1,000 a month). Rules, not a model
    call, so it costs nothing. When unsure, don't search. */
 
+import { detectLanguage } from "./language";
+
 export type SearchPlan = {
   query: string;
   /** Set when the question is about one website: only that site's results count. */
@@ -69,6 +71,31 @@ export function needsWeb(text: string, now = new Date()): boolean {
   return TODAY.test(t) && MOVES.test(t);
 }
 
+/* Search engines find little for Hinglish wording, so look it up in English. The reply is
+   still written in the user's own language. */
+const TO_ENGLISH: Record<string, string> = {
+  aaj: "today", abhi: "now", taaza: "latest", taza: "latest", naya: "new", nayi: "new",
+  sona: "gold", sone: "gold", chandi: "silver", pyaz: "onion", tamatar: "tomato",
+  bhav: "price", bhaav: "price", kimat: "price", keemat: "price", qeemat: "price", daam: "price",
+  mausam: "weather", barish: "rain", khabar: "news", khabrein: "news", kaun: "who", kon: "who",
+  jeeta: "won", kab: "when", sasta: "cheapest", accha: "good", acha: "good", achha: "good", aur: "",
+};
+const FILLER = new Set(
+  ("ka ki ke ko kya hai hain h me mein se pe par batao bataye bata do dedo yaar bhai mujhe please plz kaisa kaisi " +
+    "kitna kitne kitni ho hua hui raha rahi rahe hoga hogi kal bare baare karo karke sabse andar wala wali").split(" "),
+);
+function forSearch(text: string): string {
+  if (detectLanguage(text) !== "hinglish") return text;
+  const words = text.split(/\s+/).flatMap((w) => {
+    const bare = w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    if (FILLER.has(bare)) return [];
+    return TO_ENGLISH[bare] ?? w.replace(/[?!,]+$/, "");
+  }).filter(Boolean);
+  // Prices differ by country, and people writing Hinglish mean India unless they say otherwise.
+  const priced = new RegExp(`\\b(${COMMODITY}|price|rate)\\b`, "i").test(words.join(" "));
+  return words.join(" ") + (priced && !/\bindia\b/i.test(text) ? " India" : "");
+}
+
 const FOLLOW_UP = /^(aur|and|or|ya|what about|how about)\b/i;
 
 /** What to search for, or null when the web isn't needed. */
@@ -98,5 +125,5 @@ export function searchPlan(
     ...(TODAY.test(text) ? { day: "numeric" as const } : {}),
     month: "long", year: "numeric", timeZone: opts.timeZone ?? "UTC",
   });
-  return { query: `${text} ${date}` };
+  return { query: `${forSearch(text)} ${date}` };
 }

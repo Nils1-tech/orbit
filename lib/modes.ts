@@ -68,7 +68,8 @@ export const MODES: Record<ModeId, Mode> = {
       `Right now you're in Everyday mode — the user's go-to for work and life. ` +
         `Help them draft and revise writing, summarize material they provide, brainstorm ideas, ` +
         `break work into concrete steps, and make realistic plans. Keep writing you produce polished ` +
-        `and easy to copy or edit. Ask a brief clarifying question only when the task is genuinely ambiguous.`,
+        `and easy to copy or edit. If a draft needs a fact they haven't given, such as a figure, name or reason, ` +
+        `leave a marked blank in square brackets instead of making one up. Ask a brief clarifying question only when the task is genuinely ambiguous.`,
     ),
     starters: [
       "Draft a polite email asking for a deadline extension.",

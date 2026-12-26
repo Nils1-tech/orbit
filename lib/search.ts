@@ -68,7 +68,7 @@ async function googleSearch(query: string, maxResults: number, site?: string): P
     .map((it) => ({
       title: String(it.title || it.link || "Source"),
       url: String(it.link || ""),
-      snippet: String(it.snippet || "").slice(0, 600),
+      snippet: String(it.snippet || "").slice(0, 800),
     }))
     .filter((r) => r.url.startsWith("http"))
     .slice(0, maxResults);
@@ -97,7 +97,7 @@ async function tavilySearch(query: string, maxResults: number, site?: string): P
     .map((r) => ({
       title: String(r.title || r.url || "Source"),
       url: String(r.url || ""),
-      snippet: String(r.content || "").slice(0, 600),
+      snippet: String(r.content || "").slice(0, 800),
     }))
     .filter((r) => r.url.startsWith("http"))
     .slice(0, maxResults);
