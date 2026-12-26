@@ -49,6 +49,11 @@ const PERSONAL = /\b(my|mera|meri|mere|apna|apni|apne|our|hamara|hamari|hamare)\
 const DOMAIN =
   /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|in|org|net|io|ai|co|app|dev|edu|gov|info|shop|store|xyz|online|site|tech|me|uk|us))(?![\w@-])/i;
 
+/** Is the person asking us to write or edit something? */
+export function isDrafting(text: string): boolean {
+  return DRAFTING.test(text.trim());
+}
+
 /** The website a message asks about, if it names one. */
 export function siteIn(text: string): string | undefined {
   return text.match(DOMAIN)?.[1].toLowerCase();

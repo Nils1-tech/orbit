@@ -174,7 +174,7 @@ export default function Workspace() {
         const r = await fetch("/api/status");
         if (r.ok) st = await r.json();
       } catch {}
-      setStatus(st || { modelConnected: false, searchConnected: false });
+      setStatus(st); // stays null when the check failed: unknown is not "not connected"
 
       const signed = st ? (st.authConfigured ? await checkSignedIn() : false) : null;
       setSignedIn(signed);
@@ -518,11 +518,11 @@ export default function Workspace() {
               <>
                 <CircleDot className="h-3.5 w-3.5 text-sage-500" /> Orbit is online
               </>
-            ) : (
+            ) : status ? (
               <>
                 <CircleDashed className="h-3.5 w-3.5 text-ink-faint" /> Sample mode (no model key)
               </>
-            )}
+            ) : null}
           </div>
           {signedIn ? (
             <div className="mt-1 flex items-center gap-1.5 text-sage-600">
@@ -715,7 +715,7 @@ export default function Workspace() {
             )}
 
             {messages.length === 0 ? (
-              <EmptyState mode={curMode} onPick={(s) => send(s)} connected={!!status?.modelConnected} onSkill={insertSkill} />
+              <EmptyState mode={curMode} onPick={(s) => send(s)} connected={status?.modelConnected ?? true} onSkill={insertSkill} />
             ) : (
               <div className="space-y-5">
                 {messages.map((m) => (

@@ -10,7 +10,7 @@ import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { effortAllowed, METERED } from "@/lib/plans";
 import { searchConfigured, webSearch, toCitations, groundingBlock, nothingFoundNote } from "@/lib/search";
-import { searchPlan } from "@/lib/freshness";
+import { isDrafting, searchPlan } from "@/lib/freshness";
 import type { ChatRequest, Citation } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
   const personal = personalizationBlock(body.profile);
 
   // Today's date and the language to answer in. Goes last, where models follow it best.
-  const notes = replyNotes(lastUser, { timeZone, searched: !!webPlan });
+  const notes = replyNotes(lastUser, { timeZone, searched: !!webPlan, drafting: mode.id === "everyday" && isDrafting(lastUser) });
 
   // --- Natural length by default (persona governs it); only nudge on Expand ---
   const systemText = mode.system + (body.verbose ? STYLE_VERBOSE : "") + personal + groundNote + notes;

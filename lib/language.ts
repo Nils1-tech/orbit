@@ -49,10 +49,18 @@ const LANGUAGE_NOTE: Record<ReplyLanguage, string> = {
 /* Describe the style above, never demonstrate it. Sample sentences, and even a sample
    phrase, were copied word for word into unrelated replies. */
 
+// Said last, for writing requests only: placed earlier, models ignored it and made up figures.
+const DRAFT_NOTE =
+  "The user wants a piece of writing they may send as it is. Use only facts they gave you. Do not add any " +
+  "amount, percentage, date, name, cause or attachment they did not mention: where the text needs one, put a " +
+  "short description of it in square brackets for them to fill in. After the text, add one line saying what to fill in.";
+
 /** The last lines of every system prompt: today's date and the language to reply in. */
 export function replyNotes(
   lastUser: string,
-  { now = new Date(), timeZone = "UTC", searched = false }: { now?: Date; timeZone?: string; searched?: boolean } = {},
+  { now = new Date(), timeZone = "UTC", searched = false, drafting = false }: {
+    now?: Date; timeZone?: string; searched?: boolean; drafting?: boolean;
+  } = {},
 ): string {
   const today = now.toLocaleDateString("en-GB", {
     weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone,
@@ -64,6 +72,7 @@ export function replyNotes(
       : `What you learned in training may be older than that; if the answer depends on recent facts such ` +
         `as prices, news or versions, say that it may have changed.`) +
     `\n` +
-    `${LANGUAGE_NOTE[detectLanguage(lastUser)]} If they ask for a different language, use that one.`
+    `${LANGUAGE_NOTE[detectLanguage(lastUser)]} If they ask for a different language, use that one.` +
+    (drafting ? `\n${DRAFT_NOTE}` : "")
   );
 }
