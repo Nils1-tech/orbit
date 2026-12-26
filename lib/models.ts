@@ -261,11 +261,8 @@ const QWEN_FAST: Route = {
   model: "qwen/qwen3.8-27b",
   extra: { reasoning_effort: "none" },
 };
-const GEMINI_FLASH: Route = {
-  provider: "google",
-  model: "gemini-3.8-flash",
-  extra: { reasoning_effort: "low" },
-};
+// The bigger Gemini Flash models never started replying on our free key (Dec 2026); Lite does.
+const GEMINI_LITE: Route = { provider: "google", model: "gemini-3.5-flash-lite" };
 const GPT_OSS_20B: Route = {
   provider: "groq",
   model: "openai/gpt-oss-20b",
@@ -283,14 +280,14 @@ export const EFFORT_TIERS: EffortTier[] = [
     id: "quick",
     name: "Quick",
     blurb: "Fast & light — everyday questions and quick drafts. Uses the fewest tokens.",
-    routes: [QWEN_FAST, GPT_OSS_20B, GEMINI_FLASH],
+    routes: [QWEN_FAST, GPT_OSS_20B, GEMINI_LITE],
     patience: { aliveMs: 5_000, answerMs: 8_000 },
   },
   {
     id: "balanced",
     name: "Balanced",
     blurb: "A strong all-rounder for most tasks — the best default.",
-    routes: [GPT_OSS_120B("low"), QWEN_FAST, GPT_OSS_20B, GEMINI_FLASH],
+    routes: [GPT_OSS_120B("low"), QWEN_FAST, GPT_OSS_20B, GEMINI_LITE],
     patience: { aliveMs: 6_000, answerMs: 10_000 },
   },
   {
@@ -298,9 +295,9 @@ export const EFFORT_TIERS: EffortTier[] = [
     name: "Smart",
     blurb: "A bigger model for harder questions, writing and analysis.",
     routes: [
-      { provider: "google", model: "gemini-3.5-flash-lite" },
       NEMOTRON_SUPER(false),
       GPT_OSS_120B("medium", 3072),
+      GEMINI_LITE,
       QWEN_FAST,
     ],
     patience: { aliveMs: 8_000, answerMs: 18_000 },
@@ -312,6 +309,7 @@ export const EFFORT_TIERS: EffortTier[] = [
     routes: [
       NEMOTRON_SUPER(true),
       GPT_OSS_120B("high", 4096),
+      GEMINI_LITE,
       QWEN_FAST,
     ],
     patience: { aliveMs: 10_000, answerMs: 30_000 },
