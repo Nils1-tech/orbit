@@ -119,6 +119,26 @@ export function parseReview(text: string, table: string): Pick<Review, "summary"
   return summary && next.length ? { summary, why: lines(j.why), next, test: honest(str(j.test, 400)) } : null;
 }
 
+/* ---------- Replies that stop halfway ---------- */
+
+// Free models sometimes stop mid-sentence and call it done.
+const ENDING = /(?:[.!?।…:;)\]}"'”’*_`|>]|\p{Extended_Pictographic}\uFE0F?)\s*$/u;
+
+/** The reply if it reads as finished; null if it was cut off. On the last try, what came
+ *  before the unfinished sentence, as long as that is worth showing. */
+export function finished(raw: string, lastTry: boolean): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const last = text.split("\n").at(-1) ?? "";
+  // Headings, list items and short sign-offs often end without a full stop.
+  const loose = /^\s*(#|[-*•]\s|\d+[.)]\s|\|)/.test(last) && (last.match(/\S+/g)?.length ?? 0) >= 4;
+  if (ENDING.test(text) || loose) return text;
+  if (!lastTry) return null;
+  const upTo = Math.max(...[...text.matchAll(/[.!?।](?=\s|$)|\n/g)].map((m) => m.index + 1), 0);
+  const kept = text.slice(0, upTo).trim();
+  return kept.length >= 40 ? kept : null;
+}
+
 /* ---------- What the other tools get to know ---------- */
 
 export type Turn = { role: "user" | "assistant"; content: string };

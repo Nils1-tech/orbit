@@ -12,7 +12,7 @@ import {
   parsePlan, parseScript, planCopy, scriptCopy, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
-import { judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
+import { finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
 import {
   adsPrompt, askSystem, brandPrompt, checkPrompt, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
 } from "@/lib/marketingPrompts";
@@ -139,7 +139,7 @@ export async function POST(req: Request) {
     const notes = results.map((r, i) => `[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}`).join("\n\n");
     const made = await complete(
       researchPrompt(b, brief, notes),
-      (raw, lastTry) => (raw.trim().length > 200 && (lastTry || mostlyIn(raw, b.language)) ? raw.trim() : null),
+      (raw, lastTry) => (raw.trim().length > 200 && (lastTry || mostlyIn(raw, b.language)) ? finished(raw, lastTry) : null),
       deadline,
     );
     return made ? reply(200, { research: made, sources: toCitations(results) }) : busy();
@@ -238,7 +238,7 @@ export async function POST(req: Request) {
       replyNotes(question.content, { timeZone, searched: !!look, drafting: isDrafting(question.content) });
     const made = await complete(
       { system: askSystem(b, brief, research, learned, text(body.made, 3_000), notes), user: question.content, before: turns.slice(0, -1) },
-      (raw) => raw.trim() || null,
+      finished,
       deadline,
     );
     return made ? reply(200, { answer: made, sources: toCitations(found) }) : busy();
