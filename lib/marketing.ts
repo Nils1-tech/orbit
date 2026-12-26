@@ -181,7 +181,9 @@ const flat = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " "
  *  them can misquote, and a warning about words that aren't there helps nobody. */
 export function claimsIn(claims: string[], copy: string): string[] {
   const text = flat(copy.replace(/\[[^\]\n]*\]/g, " "));
-  return unique(claims.map((c) => c.trim().replace(/^["'“”]+|["'“”.।]+$/g, ""))).filter((c) => chars(c) >= 4 && text.includes(flat(c)));
+  const real = unique(claims.map((c) => c.trim().replace(/^["'“”]+|["'“”.।]+$/g, ""))).filter((c) => chars(c) >= 4 && text.includes(flat(c)));
+  // "best sweets" adds nothing next to "Best sweets in Kothrud".
+  return real.filter((c, i) => !real.some((o, k) => k !== i && flat(o).includes(flat(c)) && (flat(o) !== flat(c) || k < i)));
 }
 
 export function parseClaims(text: string): string[] | null {
@@ -189,10 +191,11 @@ export function parseClaims(text: string): string[] | null {
   return j && Array.isArray(j.claims) ? j.claims.map((c) => str(c, 200)).filter(Boolean).slice(0, 12) : null;
 }
 
-/** Every line a customer would see or hear, for the claim check. */
+/** Every line a customer would see or hear, for the claim check. Camera directions are left out:
+ *  the check took ordinary shots for claims, so the page looks only for figures and promises there. */
 export const adsCopy = (a: AdPack) =>
   [...a.social.flatMap((x) => [x.primary, x.headline, x.description]), ...a.google.headlines, ...a.google.descriptions, a.whatsapp].join("\n");
-export const scriptCopy = (s: ReelScript) => [...s.hooks, ...s.scenes.flatMap((x) => [x.say, x.text, x.show]), s.caption].join("\n");
+export const scriptCopy = (s: ReelScript) => [...s.hooks, ...s.scenes.flatMap((x) => [x.say, x.text]), s.caption].join("\n");
 export const planCopy = (p: MarketingPlan) => p.days.map((d) => d.post).filter(Boolean).join("\n");
 
 /** The brief without its "Missing" line, which lists what we don't know: it proves nothing,

@@ -31,10 +31,10 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 }
 
 /** Claims the owner never made. Shown so nobody pays to advertise a mistake. `found` comes from
- *  the second AI pass; `scenes` is text only that pass looks at. */
+ *  the second AI pass; `scenes` is camera directions, checked only for figures and promises. */
 function CheckFirst({ copy, facts, found, scenes = "" }: { copy: string; facts: string; found: string[]; scenes?: string }) {
-  const said = claimsIn(found, `${copy}\n${scenes}`);
-  const claims = [...said, ...unprovenClaims(copy, facts).filter((c) => !said.some((s) => s.toLowerCase().includes(c.toLowerCase())))];
+  const said = claimsIn(found, copy);
+  const claims = [...said, ...unprovenClaims(`${copy}\n${scenes}`, facts).filter((c) => !said.some((s) => s.toLowerCase().includes(c.toLowerCase())))];
   const blanks = /\[[^\]\n]+\]/.test(copy);
   if (!claims.length && !blanks) return null;
   return (
