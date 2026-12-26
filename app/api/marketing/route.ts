@@ -1,4 +1,4 @@
-import { getEffort, type Route } from "@/lib/models";
+import { MARKETING_PATIENCE, MARKETING_ROUTES, type Route } from "@/lib/models";
 import { anyProviderConfigured, openChatStream, type ChatMsg } from "@/lib/gateway";
 import { publicUrl, readPage, searchConfigured, toCitations, webSearch, type SearchResult } from "@/lib/search";
 import { callerTimeZone, clientIp, makeThrottle } from "@/lib/request";
@@ -6,7 +6,7 @@ import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { METERED } from "@/lib/plans";
 import {
-  GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, googleReady, parseAds, parsePlan, parseScript,
+  GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, googleReady, parseAds, parseBrief, parsePlan, parseScript, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
 import { adsPrompt, brandPrompt, planPrompt, researchPrompt, scriptPrompt } from "@/lib/marketingPrompts";
@@ -45,11 +45,10 @@ async function complete<T>(
   read: (raw: string, lastTry: boolean) => T | null,
   deadline: number,
 ): Promise<T | null> {
-  const tier = getEffort("smart");
   const messages: ChatMsg[] = [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }];
-  let routes: Route[] = tier.routes;
+  let routes: Route[] = MARKETING_ROUTES;
   for (let tries = 0; tries < 3 && routes.length && Date.now() < deadline; tries++) {
-    const opened = await openChatStream(routes, messages, { patience: tier.patience, deadline });
+    const opened = await openChatStream(routes, messages, { patience: MARKETING_PATIENCE, deadline });
     if (opened.kind !== "stream") {
       if (opened.kind === "error") console.error("[orbit] marketing: no model answered:", opened.message);
       return null;
@@ -111,8 +110,8 @@ export async function POST(req: Request) {
     const page = url ? await readPage(url) : "";
     // Without the page or a description there is nothing true to write a brief from.
     if (!page && !b.sells) return fail(422, "Orbit couldn't open that link. Write a line about what you sell, and it will work from that.");
-    const made = await complete(brandPrompt(b, page), plain, deadline);
-    return made ? reply(200, { brief: made.replace(/\*\*/g, ""), page: page ? "read" : b.website ? "failed" : "none" }) : busy();
+    const made = await complete(brandPrompt(b, page), (raw) => parseBrief(raw, b), deadline);
+    return made ? reply(200, { brief: made, page: page ? "read" : b.website ? "failed" : "none" }) : busy();
   }
 
   if (step === "research") {
@@ -150,12 +149,26 @@ export async function POST(req: Request) {
   if (step === "script") {
     const seconds = REEL_LENGTHS.find((n) => n === Number(body.seconds)) ?? 30;
     const style = REEL_STYLES.find((s) => s === body.style) ?? REEL_STYLES[0];
-    const made = await complete(scriptPrompt(b, brief, research, seconds, style), parseScript, deadline);
+    const made = await complete(
+      scriptPrompt(b, brief, research, seconds, style),
+      (raw, lastTry) => {
+        const s = parseScript(raw);
+        return s && (lastTry || scriptFits(s, seconds)) ? s : null;
+      },
+      deadline,
+    );
     return made ? reply(200, { script: made }) : busy();
   }
 
   if (step === "plan") {
-    const made = await complete(planPrompt(b, brief, research), parsePlan, deadline);
+    const made = await complete(
+      planPrompt(b, brief, research),
+      (raw, lastTry) => {
+        const p = parsePlan(raw);
+        return p && (lastTry || (p.split.length >= 2 && p.days.length === 7 && p.measure.length >= 2)) ? p : null;
+      },
+      deadline,
+    );
     return made ? reply(200, { plan: made }) : busy();
   }
 
@@ -167,8 +180,9 @@ function withoutOwnSite(results: SearchResult[], own: string | null): SearchResu
   const bare = (u: string) => new URL(u).hostname.replace(/^www\./, "");
   const seen = new Set<string>();
   return results.filter((r) => {
-    if (seen.has(r.url) || (own && bare(r.url) === bare(own))) return false;
-    seen.add(r.url);
+    const page = r.url.replace(/[?#].*$/, "").replace(/\/$/, "");
+    if (seen.has(page) || (own && bare(r.url) === bare(own))) return false;
+    seen.add(page);
     return true;
   });
 }

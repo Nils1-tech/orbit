@@ -67,13 +67,34 @@ export function readJson(text: string): Record<string, unknown> | null {
   return null;
 }
 
+const BRIEF_LINES = [
+  ["category", "Category"], ["sells", "What we sell"], ["buyers", "Who buys"], ["where", "Where"],
+  ["why", "Why people choose us"], ["tone", "Tone of voice"], ["prices", "Prices and offers"],
+  ["proof", "Proof we can use"], ["missing", "Missing"],
+] as const;
+
+/** The brief as labelled lines the owner can edit. Their own words are added whenever the
+ *  model dropped a figure they gave us. */
+export function parseBrief(text: string, b: Business): string | null {
+  const j = readJson(text);
+  if (!j || !str(j.category) || !str(j.sells)) return null;
+  const lines = BRIEF_LINES.map(([key, label]) => {
+    const v = Array.isArray(j[key]) ? (j[key] as unknown[]).map((x) => str(x)).filter(Boolean).join(", ") : str(j[key], 500);
+    return `${label}: ${v.replace(/\s+/g, " ") || "Not known yet"}`;
+  });
+  const own = [b.sells, b.offer].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  const kept = new Set((lines.join("\n").match(NUMBER) ?? []).map(digits));
+  const dropped = (own.match(NUMBER) ?? []).some((n) => !kept.has(digits(n)));
+  return [...lines, ...(dropped ? [`In your own words: ${own}`] : [])].join("\n");
+}
+
 export function parseAds(text: string): AdPack | null {
   const j = readJson(text);
   if (!j) return null;
   const social = list(j.social).map(obj).map((a) => ({
     angle: str(a.angle, 120), primary: str(a.primary), headline: str(a.headline, 120),
     description: str(a.description, 160), cta: str(a.cta, 40), image: str(a.image, 600),
-  })).filter((a) => a.primary && a.headline).slice(0, 4);
+  })).filter((a, i, all) => a.primary && a.headline && all.findIndex((x) => x.headline === a.headline) === i).slice(0, 3);
   const g = obj(j.google);
   const within = (v: unknown, max: number) => unique(list(v).map((x) => str(x, 300))).filter((s) => chars(s) <= max);
   const google = {
@@ -123,12 +144,19 @@ export function splitAmounts(split: PlanSplit[], budget: number): number[] {
 }
 
 /** Roughly how long a voiceover takes, at an easy 2.4 words a second. */
+/** Does the script fill the time it was asked for: scenes add up, and enough is said but not too much? */
+export function scriptFits(s: ReelScript, seconds: number): boolean {
+  const total = s.scenes.reduce((n, x) => n + x.seconds, 0);
+  const voice = spokenSeconds(s.scenes.map((x) => x.say).join(" "));
+  return Math.abs(total - seconds) <= 2 && voice >= seconds * 0.55 && voice <= seconds * 1.15 && s.hooks.length >= 2;
+}
+
 export const spokenSeconds = (text: string) => Math.round((text.trim().match(/\S+/g)?.length ?? 0) / 2.4);
 
 /* ---------- Claims the owner never gave us ---------- */
 
 const PROMISES =
-  /(?<![\p{L}\p{M}])(free|muft|discount|chhoot|sale|cashback|refund|returns?|cash on delivery|cod|guaranteed?|warranty|certified|award[- ]winning|no\.? ?1|number one|lowest price|sabse sast[aei]|limited (?:time|stock|offer)|last chance|doctor[- ]recommended|clinically|मुफ़्त|मुफ्त|फ्री|छूट|डिस्काउंट|गारंटी|वारंटी|सबसे सस्त[ाेी])(?![\p{L}\p{M}])/giu;
+  /(?<![\p{L}\p{M}])(free|muft|discount|chhoot|sale|cashback|refund|returns?|cash on delivery|cod|(?:home |free |same[- ]day )?delivery|online|hygien(?:e|ic)|organic|natural|pure|shuddh|handmade|sugar[- ]free|preservatives?|guaranteed?|warranty|certified|award[- ]winning|no\.? ?1|number one|lowest price|sabse sast[aei]|limited (?:time|stock|offer)|last chance|doctor[- ]recommended|clinically|डिलीवरी|ऑनलाइन|शुद्ध|मुफ़्त|मुफ्त|फ्री|छूट|डिस्काउंट|गारंटी|वारंटी|सबसे सस्त[ाेी])(?![\p{L}\p{M}])/giu;
 const NUMBER = /(?:₹|rs\.? ?|\$)?\d(?:[\d,]*\d)?(?:\.\d+)?\s?(?:%|\+|k\b|lakh|star|off)?/giu;
 const digits = (s: string) => s.replace(/[^\d.]/g, "").replace(/\.0*$/, "");
 
@@ -147,8 +175,10 @@ export function unprovenClaims(copy: string, facts: string): string[] {
   return unique([...numbers, ...promises.map((p) => p.toLowerCase())]).slice(0, 8);
 }
 
-/** Everything the owner told us or approved: the only allowed source of claims. */
-export const factsOf = (b: Business, brief: string) => [b.name, b.sells, b.customers, b.place, b.offer, brief].join("\n");
+/** Everything the owner told us or approved: the only allowed source of claims. The brief's
+ *  "Missing" line lists what we don't know, so it proves nothing. */
+export const factsOf = (b: Business, brief: string) =>
+  [b.name, b.sells, b.customers, b.place, b.offer, brief.replace(/^\s*missing\s*:.*$/gim, "")].join("\n");
 
 /* ---------- Plain text, for copying and the downloadable kit ---------- */
 

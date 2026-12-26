@@ -88,7 +88,7 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   in-memory soft caps.
 
 - ORBIT MARKETING (`/marketing`): business form → brand brief → market research → ads, reel script, 7-day plan.
-  `app/api/marketing/route.ts` does one step per request (Smart level, whole reply, next model if the reply is
+  `app/api/marketing/route.ts` does one step per request (`MARKETING_ROUTES`, whole reply, next model if the reply is
   unusable). Prompts: `lib/marketingPrompts.ts` (server). Types, parsing and checks: `lib/marketing.ts` (shared).
   Never trust the model with: Google character limits (lines over are dropped), budget sums, and claims
   (`unprovenClaims()` flags figures and promises not in the owner's own details). Pages are read by the search

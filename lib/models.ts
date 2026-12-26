@@ -324,6 +324,11 @@ export function codeRoutes(tier: EffortTier): Route[] {
   return [GPT_OSS_120B("medium", 3072), ...tier.routes];
 }
 
+/* Orbit Marketing. Compared on the same Hinglish ad and reel briefs (26 Dec 2026): Gemini Lite
+   wrote the most natural copy and kept to the instructions; the rest are backups. */
+export const MARKETING_ROUTES: Route[] = [GEMINI_LITE, GPT_OSS_120B("medium", 4096), NEMOTRON_SUPER(false), QWEN_FAST];
+export const MARKETING_PATIENCE = { aliveMs: 8_000, answerMs: 18_000 };
+
 export const DEFAULT_EFFORT: EffortId = "balanced";
 
 export function getEffort(id: string | undefined): EffortTier {
