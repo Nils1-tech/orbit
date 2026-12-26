@@ -230,7 +230,7 @@ export default function MarketingStudio() {
               {problem(tab)}
               {tab === "ads" && work.ads && <AdsView ads={work.ads} business={b} brief={work.brief} />}
               {tab === "script" && work.script && <ScriptView script={work.script} seconds={work.seconds} business={b} brief={work.brief} />}
-              {tab === "plan" && work.plan && <PlanView plan={work.plan} budget={b.budget} />}
+              {tab === "plan" && work.plan && <PlanView plan={work.plan} business={b} brief={work.brief} />}
             </div>
           </Stage>
         )}

@@ -5,6 +5,7 @@ import { callerTimeZone, clientIp, makeThrottle } from "@/lib/request";
 import { resolveCaller } from "@/lib/account";
 import { consume } from "@/lib/quota";
 import { METERED } from "@/lib/plans";
+import { mostlyIn } from "@/lib/language";
 import {
   GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, googleReady, parseAds, parseBrief, parsePlan, parseScript, scriptFits,
   type AdPack, type Business, type Step,
@@ -70,8 +71,6 @@ async function complete<T>(
   return null;
 }
 
-const plain = (raw: string) => (raw.trim().length > 80 ? raw.trim() : null);
-
 export async function POST(req: Request) {
   const deadline = Date.now() + (maxDuration - 6) * 1000;
   const ip = clientIp(req);
@@ -125,12 +124,16 @@ export async function POST(req: Request) {
       webSearch(`what customers want when buying ${category} ${country} trends ${year}`, { maxResults: 4 }),
     ]);
     const own = b.website ? publicUrl(b.website) : null;
-    const results = withoutOwnSite(found.flat(), own);
+    const results = usable(found.flat(), own);
     if (!results.length) {
       return fail(502, "Orbit searched but found nothing useful about your market. Try again, or make Category in the brief simpler. You can also skip this step.");
     }
     const notes = results.map((r, i) => `[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}`).join("\n\n");
-    const made = await complete(researchPrompt(b, brief, notes), plain, deadline);
+    const made = await complete(
+      researchPrompt(b, brief, notes),
+      (raw, lastTry) => (raw.trim().length > 200 && (lastTry || mostlyIn(raw, b.language)) ? raw.trim() : null),
+      deadline,
+    );
     return made ? reply(200, { research: made, sources: toCitations(results) }) : busy();
   }
 
@@ -165,7 +168,7 @@ export async function POST(req: Request) {
       planPrompt(b, brief, research),
       (raw, lastTry) => {
         const p = parsePlan(raw);
-        return p && (lastTry || (p.split.length >= 2 && p.days.length === 7 && p.measure.length >= 2)) ? p : null;
+        return p && (lastTry || (p.split.length >= 2 && p.days.length === 7 && p.measure.length >= 2 && mostlyIn(p.days.map((d) => d.task).join("\n"), b.language))) ? p : null;
       },
       deadline,
     );
@@ -175,13 +178,14 @@ export async function POST(req: Request) {
   return fail(400, "Unknown step.");
 }
 
-/** One entry per page, leaving out the owner's own site: it isn't a competitor. */
-function withoutOwnSite(results: SearchResult[], own: string | null): SearchResult[] {
+/** One entry per page, leaving out the owner's own site (it isn't a competitor) and the search
+ *  provider's internal pages (people can't check those). */
+function usable(results: SearchResult[], own: string | null): SearchResult[] {
   const bare = (u: string) => new URL(u).hostname.replace(/^www\./, "");
   const seen = new Set<string>();
   return results.filter((r) => {
     const page = r.url.replace(/[?#].*$/, "").replace(/\/$/, "");
-    if (seen.has(page) || (own && bare(r.url) === bare(own))) return false;
+    if (seen.has(page) || bare(r.url) === "tavily.com" || (own && bare(r.url) === bare(own))) return false;
     seen.add(page);
     return true;
   });

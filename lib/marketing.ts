@@ -80,7 +80,7 @@ export function parseBrief(text: string, b: Business): string | null {
   if (!j || !str(j.category) || !str(j.sells)) return null;
   const lines = BRIEF_LINES.map(([key, label]) => {
     const v = Array.isArray(j[key]) ? (j[key] as unknown[]).map((x) => str(x)).filter(Boolean).join(", ") : str(j[key], 500);
-    return `${label}: ${v.replace(/\s+/g, " ") || "Not known yet"}`;
+    return `${label}: ${v.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim() || "Not known yet"}`;
   });
   const own = [b.sells, b.offer].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   const kept = new Set((lines.join("\n").match(NUMBER) ?? []).map(digits));
@@ -175,10 +175,13 @@ export function unprovenClaims(copy: string, facts: string): string[] {
   return unique([...numbers, ...promises.map((p) => p.toLowerCase())]).slice(0, 8);
 }
 
-/** Everything the owner told us or approved: the only allowed source of claims. The brief's
- *  "Missing" line lists what we don't know, so it proves nothing. */
-export const factsOf = (b: Business, brief: string) =>
-  [b.name, b.sells, b.customers, b.place, b.offer, brief.replace(/^\s*missing\s*:.*$/gim, "")].join("\n");
+/** The brief without its "Missing" line, which lists what we don't know: it proves nothing,
+ *  and models paste it into the ads. */
+export const knownFacts = (brief: string) =>
+  brief.split("\n").filter((l) => !/^\s*missing\s*:/i.test(l) && !/:\s*not known yet\.?\s*$/i.test(l)).join("\n");
+
+/** Everything the owner told us or approved: the only allowed source of claims. */
+export const factsOf = (b: Business, brief: string) => [b.name, b.sells, b.customers, b.place, b.offer, knownFacts(brief)].join("\n");
 
 /* ---------- Plain text, for copying and the downloadable kit ---------- */
 

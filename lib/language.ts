@@ -34,6 +34,14 @@ export function detectLanguage(text: string): ReplyLanguage {
     : "same";
 }
 
+/** Is a longer text mostly in this language? Looks at each full sentence or bullet. */
+export function mostlyIn(text: string, language: "hinglish" | "hindi" | "english"): boolean {
+  const parts = text.split(/[\n.!?।|]+/).filter((p) => (p.match(/\p{L}+/gu)?.length ?? 0) >= 6);
+  if (!parts.length) return true;
+  const same = parts.filter((p) => detectLanguage(p) === (language === "english" ? "same" : language)).length;
+  return same / parts.length >= 0.5;
+}
+
 const LANGUAGE_NOTE: Record<ReplyLanguage, string> = {
   hinglish:
     "The user is writing in Hinglish: Hindi in Roman letters. Reply in Hinglish too, in Roman letters only, " +

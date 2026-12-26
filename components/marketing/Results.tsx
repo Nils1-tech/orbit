@@ -281,7 +281,8 @@ export function ScriptView({ script, seconds, business, brief }: { script: ReelS
   );
 }
 
-export function PlanView({ plan, budget }: { plan: MarketingPlan; budget: number }) {
+export function PlanView({ plan, business, brief }: { plan: MarketingPlan; business: Business; brief: string }) {
+  const budget = business.budget;
   const amounts = splitAmounts(plan.split, budget);
   return (
     <div className="space-y-5">
@@ -313,6 +314,7 @@ export function PlanView({ plan, budget }: { plan: MarketingPlan; budget: number
             </li>
           ))}
         </ol>
+        <CheckFirst copy={plan.days.map((d) => d.post).join("\n")} facts={factsOf(business, brief)} />
       </Box>
       <Box title="How to tell if it's working"><ul className="list-disc space-y-1.5 pl-5">{plan.measure.map((m) => <li key={m}>{m}</li>)}</ul></Box>
     </div>
