@@ -37,17 +37,17 @@ export function detectLanguage(text: string): ReplyLanguage {
 const LANGUAGE_NOTE: Record<ReplyLanguage, string> = {
   hinglish:
     "The user is writing in Hinglish: Hindi in Roman letters. Reply in Hinglish too, in Roman letters only, " +
-    "with no Devanagari and no full-English paragraphs. Use everyday spoken Hindi, not bookish words, and keep " +
-    "common English words (tax, phone, plan) in English. Talk the way friends text: say \"paise bachane ka sabse " +
-    "aasan tareeka\", not \"dhan sanchay ki saral vidhi\". Write full, flowing sentences, not clipped notes.",
+    "with no Devanagari and no full-English paragraphs. Use the simple spoken Hindi friends use in a chat, never " +
+    "formal or Sanskrit-style Hindi, and keep everyday English words in English. Write full, flowing sentences, " +
+    "not clipped notes.",
   hindi:
     "The user is writing in Hindi. Reply in simple, everyday spoken Hindi in Devanagari, not bookish Hindi. " +
     "Common English words are fine where people normally use them.",
   same: "Reply in the language and script of the user's latest message.",
 };
 
-/* Style hints above show single phrases on purpose. A full sample answer got copied word for
-   word into real replies. */
+/* Describe the style above, never demonstrate it. Sample sentences, and even a sample
+   phrase, were copied word for word into unrelated replies. */
 
 /** The last lines of every system prompt: today's date and the language to reply in. */
 export function replyNotes(lastUser: string, now = new Date()): string {

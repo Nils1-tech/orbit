@@ -143,7 +143,7 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   - TONE/QUALITY: every mode prompt is `build(persona + specialty + honesty)`. PERSONA = a friend explaining
     in chat: answer first, plain words, sensible length, little formatting. `replyNotes()` in `lib/language.ts`
     adds today's date and the reply language last (Hinglish in → Hinglish out, no model call to detect it).
-    Never put a full sample answer in a prompt: models copy it word for word into real replies.
+    Never put sample sentences or phrases in a prompt: models copy them word for word into unrelated replies.
   - RENDERING: `components/ChatMarkdown.tsx` turns replies into React elements from `marked` tokens. Never use
     dangerouslySetInnerHTML for model output.
   - Limits: gateway sends
