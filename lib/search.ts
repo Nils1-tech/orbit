@@ -156,6 +156,45 @@ export async function webSearch(
   }
 }
 
+/** A public web address from what someone typed, or null. We never fetch it ourselves: the
+ *  search provider does, so it can't be used to reach anything private. */
+export function publicUrl(input: string): string | null {
+  const t = input.trim();
+  if (!t || /\s/.test(t)) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`);
+    const host = u.hostname.toLowerCase();
+    if (!/^https?:$/.test(u.protocol) || u.username || u.port) return null;
+    if (!/\.[a-z][a-z0-9-]+$/.test(host) || /\.(local|internal|localhost)$/.test(host)) return null;
+    u.hash = "";
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/** The readable text of one web page, or "" when it can't be read (blocked, private, down). */
+export async function readPage(url: string, maxChars = 6_000): Promise<string> {
+  if (!tavilyConfigured()) return "";
+  try {
+    const resp = await fetch("https://api.tavily.com/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.ORBIT_SEARCH_API_KEY}` },
+      body: JSON.stringify({ urls: [url], extract_depth: "basic", format: "text" }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!resp.ok) {
+      refused("Tavily page", resp.status);
+      return "";
+    }
+    const data = (await resp.json()) as { results?: { raw_content?: string }[] };
+    return String(data.results?.[0]?.raw_content ?? "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim().slice(0, maxChars);
+  } catch (e) {
+    console.warn(`[orbit] page read failed: ${e instanceof Error ? e.name : "unknown"}`);
+    return "";
+  }
+}
+
 export function toCitations(results: SearchResult[]): Citation[] {
   return results.map((r) => ({ title: r.title, url: r.url }));
 }

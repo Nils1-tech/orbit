@@ -62,13 +62,15 @@ export default function PrivacyPage() {
       </p>
       <p>
         Web search sends your question to a search provider. It runs for every message in Research mode, and in
-        Everyday mode only when a question needs current information, such as prices, weather or news.
+        Everyday mode only when a question needs current information, such as prices, weather or news. In Orbit
+        Marketing, it reads the web page you give and searches for your type of business and your area.
       </p>
 
       <h2>4. Storage, sync &amp; hosting</h2>
       <p>
         Chats are saved only when you&apos;re signed in: in your browser, and in our hosted database so
-        they&apos;re available across your devices. Recent generated images and your personalisation are stored
+        they&apos;re available across your devices. Orbit Marketing projects are saved only in your browser, and only
+        when you&apos;re signed in. Recent generated images and your personalisation are stored
         only in your browser, whether or not you sign in. The site and app are hosted on a cloud platform; data may be processed on servers
         located in other countries.
       </p>

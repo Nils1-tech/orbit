@@ -11,6 +11,7 @@ import { consume } from "@/lib/quota";
 import { effortAllowed, METERED } from "@/lib/plans";
 import { searchConfigured, webSearch, toCitations, groundingBlock, nothingFoundNote } from "@/lib/search";
 import { isDrafting, searchPlan } from "@/lib/freshness";
+import { callerTimeZone, clientIp, makeThrottle } from "@/lib/request";
 import type { ChatRequest, Citation } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -25,18 +26,8 @@ const MAX_MESSAGES = 120;
 const MAX_CHARS_PER_MSG = 12_000;
 const MAX_TOTAL_CHARS = 48_000;
 
-// Best-effort in-memory throttle. A durable per-user quota arrives with accounts (Phase 3).
-const WINDOW_MS = 60_000;
-const MAX_REQ_PER_WINDOW = 20;
-const hits = new Map<string, number[]>();
-
-function throttled(ip: string): boolean {
-  const now = Date.now();
-  const arr = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
-  arr.push(now);
-  hits.set(ip, arr);
-  return arr.length > MAX_REQ_PER_WINDOW;
-}
+// Best-effort abuse guard: 20 messages a minute per address.
+const throttled = makeThrottle(20, 60_000);
 
 function bad(status: number, message: string) {
   return new Response(JSON.stringify({ error: message }), {
@@ -50,24 +41,10 @@ function h(value: string): string {
   return encodeURIComponent(value);
 }
 
-/** The caller's time zone, so "today" is right for them. Vercel sets this header. */
-function callerTimeZone(req: NextRequest): string {
-  const tz = req.headers.get("x-vercel-ip-timezone") || "UTC";
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz });
-    return tz;
-  } catch {
-    return "UTC";
-  }
-}
-
 export async function POST(req: NextRequest) {
   // Leave a few seconds of maxDuration to close the reply cleanly.
   const deadline = Date.now() + (maxDuration - 6) * 1000;
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "anon";
+  const ip = clientIp(req);
   if (throttled(ip)) return bad(429, "Too many requests. Please slow down for a moment.");
 
   let body: ChatRequest;

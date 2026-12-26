@@ -162,9 +162,9 @@ export default function ProductPage() {
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <Reveal className="mx-auto max-w-2xl text-center">
               <h2 className="font-serif text-3xl text-ink sm:text-4xl">The Orbit family</h2>
-              <p className="mt-3 text-ink-soft">Orbit Bot today — more on the way.</p>
+              <p className="mt-3 text-ink-soft">Chat, research and marketing today, with more on the way.</p>
             </Reveal>
-            <div className="mt-10 grid gap-5 md:grid-cols-3">
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {PRODUCTS.map((p, i) => (
                 <Reveal key={p.slug} delay={i * 80}>
                   <div className="card flex h-full flex-col p-6">

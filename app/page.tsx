@@ -125,7 +125,7 @@ export default function Landing() {
             </Link>
           </Reveal>
 
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {PRODUCTS.map((p, i) => (
               <Reveal key={p.slug} delay={i * 90}>
                 <div className="card flex h-full flex-col p-6">
@@ -145,7 +145,7 @@ export default function Landing() {
                   <p className="text-sm font-medium text-clay-600">{p.tagline}</p>
                   <p className="mt-2 flex-1 text-sm text-ink-soft">{p.blurb}</p>
                   {p.status === "Live" ? (
-                    <Link href="/chat" className="btn-primary mt-4">
+                    <Link href={p.href ?? "/chat"} className="btn-primary mt-4">
                       Open <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (

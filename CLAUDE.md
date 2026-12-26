@@ -87,6 +87,15 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   testing). Durable quotas + plans need `DATABASE_URL` (Neon) set on Vercel; else limits are the
   in-memory soft caps.
 
+- ORBIT MARKETING (`/marketing`): business form → brand brief → market research → ads, reel script, 7-day plan.
+  `app/api/marketing/route.ts` does one step per request (Smart level, whole reply, next model if the reply is
+  unusable). Prompts: `lib/marketingPrompts.ts` (server). Types, parsing and checks: `lib/marketing.ts` (shared).
+  Never trust the model with: Google character limits (lines over are dropped), budget sums, and claims
+  (`unprovenClaims()` flags figures and promises not in the owner's own details). Pages are read by the search
+  provider (`readPage()`), never fetched by our server. About 3 web-search credits per business.
+  Pictures come from the free image service in the browser, one per ~15 s; the headline is drawn on in canvas.
+  Saved in the browser only when signed in (`clearConversations()` wipes it too). It does not post or run ads.
+
 ## Conventions
 - Tailwind only; warm palette defined in `tailwind.config.ts` (clay/sage/sky + paper/ink).
   Do NOT build dynamic class strings like `bg-${x}-500` — use the explicit ACCENT maps.

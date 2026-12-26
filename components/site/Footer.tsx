@@ -18,6 +18,7 @@ export default function Footer() {
               <p className="mb-2 font-medium text-ink">Product</p>
               <ul className="space-y-1.5 text-ink-soft">
                 <li><Link href="/product" className="hover:text-clay-600">Overview</Link></li>
+                <li><Link href="/marketing" className="hover:text-clay-600">Marketing</Link></li>
                 <li><Link href="/image" className="hover:text-clay-600">Images</Link></li>
                 <li><Link href="/news" className="hover:text-clay-600">News</Link></li>
               </ul>

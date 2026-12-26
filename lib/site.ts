@@ -15,10 +15,11 @@ export const SITE_DESCRIPTION =
    dedicated address (e.g. support@yourdomain) — keep personal email off public pages. */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
 export const LEGAL_ENTITY = "Orbit";
-export const LEGAL_UPDATED = "20 December 2026";
+export const LEGAL_UPDATED = "26 December 2026";
 
 export const NAV = [
   { label: "Product", href: "/product" },
+  { label: "Marketing", href: "/marketing" },
   { label: "Images", href: "/image" },
   // Pricing hidden for the free-for-all launch (Orbit is free for everyone). The
   // /pricing page still exists; re-add this entry to bring the tab back.
@@ -71,6 +72,8 @@ export type Product = {
   tagline: string;
   blurb: string;
   emoji: string;
+  /** Where "Open" goes; chat when not set. */
+  href?: string;
 };
 
 export const PRODUCTS: Product[] = [
@@ -91,6 +94,16 @@ export const PRODUCTS: Product[] = [
     blurb:
       "Research mode answers from live web results with clickable citations you can verify — never fabricated sources.",
     emoji: "🔭",
+  },
+  {
+    slug: "orbit-marketing",
+    name: "Orbit Marketing",
+    status: "Live",
+    tagline: "From your brand to your first ad.",
+    blurb:
+      "Reads your brand, studies your market with real sources, and writes your ads, reel script and first week's plan.",
+    emoji: "📣",
+    href: "/marketing",
   },
   {
     slug: "orbit-teams",

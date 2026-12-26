@@ -39,6 +39,19 @@ export function saveConversations(list: Conversation[]) {
 export function clearConversations() {
   if (typeof window === "undefined") return;
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+  clearMarketing();
+}
+
+/* Orbit Marketing's current project. Same rule as chats: only for signed-in people. */
+const MARKETING_KEY = "orbit.marketing.v1";
+export function loadMarketing<T>(): T | null {
+  try { return JSON.parse(localStorage.getItem(MARKETING_KEY) ?? "null") as T | null; } catch { return null; }
+}
+export function saveMarketing(work: unknown) {
+  try { localStorage.setItem(MARKETING_KEY, JSON.stringify(work)); } catch { /* storage full or blocked */ }
+}
+export function clearMarketing() {
+  try { localStorage.removeItem(MARKETING_KEY); } catch { /* ignore */ }
 }
 
 export function uid(): string {
