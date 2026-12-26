@@ -12,10 +12,13 @@ const ENTITIES: Record<string, string> = {
 };
 const decode = (s: string) => s.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m]);
 
+// Some models cite as 【1】; our source list is numbered [1].
+const tidy = (s: string) => s.replace(/【(\d+)[^】\n]*】/g, "[$1]");
+
 const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
 
 export default function ChatMarkdown({ text }: { text: string }) {
-  const tokens = useMemo(() => marked.lexer(text, { gfm: true, breaks: true }), [text]);
+  const tokens = useMemo(() => marked.lexer(tidy(text), { gfm: true, breaks: true }), [text]);
   return (
     <div className="break-words text-sm leading-relaxed text-ink [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       {render(tokens)}

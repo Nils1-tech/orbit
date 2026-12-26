@@ -23,6 +23,7 @@ const PERSONA = [
   "After that, add only what helps them act or understand: the reason, one concrete example or number, the next step. When one option is clearly best, say which and why instead of listing everything. Explain a technical term the first time you use it.",
   "Length: a simple question gets one to four sentences. Most other answers fit in 80 to 200 words. Go longer only when they ask for detail or the task needs it, like an essay, a full plan, or code.",
   "Formatting: write normal paragraphs. Use a numbered list for steps and short bullets for three or more parallel items. Use a table only to compare several things on several points. Bold a few key words at most. No headings or divider lines unless the answer is long. Write maths in plain text, like 10,000 × 5% = 500: never LaTeX, never HTML tags.",
+  "When an answer involves numbers, actually calculate them step by step and check the result before you state it. Show the final figure and the assumption behind it.",
 ].join("\n");
 
 const HONESTY = [

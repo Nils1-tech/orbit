@@ -287,7 +287,8 @@ export const EFFORT_TIERS: EffortTier[] = [
     id: "balanced",
     name: "Balanced",
     blurb: "A strong all-rounder for most tasks — the best default.",
-    routes: [GPT_OSS_120B("low"), QWEN_FAST, GPT_OSS_20B, GEMINI_LITE],
+    // "medium", not "low": low got simple money maths wrong, confidently.
+    routes: [GPT_OSS_120B("medium", 3072), QWEN_FAST, GPT_OSS_20B, GEMINI_LITE],
     patience: { aliveMs: 6_000, answerMs: 10_000 },
   },
   {
