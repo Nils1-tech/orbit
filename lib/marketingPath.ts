@@ -38,15 +38,20 @@ export function filledIn(brief: string, b: Business): Partial<Business> {
     return /^not known yet/i.test(v) ? "" : v;
   };
   const sells = [line("What we sell"), line("Prices and offers")].filter(Boolean).join(" ");
+  // "Online" is not a place to look for competitors in.
+  const where = /online|website|www\.|\.(com|in|co|net|org|shop|store)\b|ऑनलाइन/i.test(line("Where")) ? "" : line("Where");
   return {
     ...(!b.sells.trim() && sells && { sells: sells.slice(0, 800) }),
     ...(!b.customers.trim() && line("Who buys") && { customers: line("Who buys").slice(0, 300) }),
-    ...(!b.place.trim() && line("Where") && { place: line("Where").slice(0, 120) }),
+    ...(!b.place.trim() && where && { place: where.slice(0, 120) }),
   };
 }
 
 /** What the owner typed, without what Orbit filled in: the site may be a different one now. */
 export const typedOnly = (b: Business, filled: (keyof Business)[]): Business => ({ ...b, ...Object.fromEntries(filled.map((k) => [k, ""])) });
+
+/** Where they sell, judged from their own web address and prices, or null when neither says. */
+export const sellsInIndia = (website: string, text: string) => /\.in(\/|$)/i.test(website.trim()) || /₹|\b(Rs\.?|INR)\s?\d|\d\s?(rupees|rupaye|lakh)\b|\bIndian?\b/i.test(text);
 
 /* ---------- Findings ---------- */
 
@@ -64,7 +69,7 @@ export function citedLines(markdown: string, sources: Citation[]): Finding[] {
     const from = [...line.matchAll(REF)].flatMap((m) => m[1].split(",")).map((n) => sources[Number(n) - 1]).find(Boolean);
     if (!from || /^\s*#/.test(line)) return [];
     const text = line.replace(REF, "").replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/\*\*|__|`/g, "")
-      .split("|").map((c) => c.trim()).filter(Boolean).join(" · ").replace(/\s+([.,।])/g, "$1").replace(/\s+/g, " ").trim();
+      .split("|").map((c) => c.trim()).filter((c) => /[\p{L}\p{N}]/u.test(c)).join(" · ").replace(/\s+([.,।])/g, "$1").replace(/\s+/g, " ").trim();
     return text.length >= 15 ? [{ kind: "market", text: text.slice(0, 260), url: from.url, title: from.title }] : [];
   });
 }

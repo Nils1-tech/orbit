@@ -13,7 +13,7 @@ import {
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
 import { answered, answersText, findLeak, hidePrivate, parseHealth, parseTopics, parseTrends, parseVoices, topicText, type Answers, type Trends } from "@/lib/marketingLearn";
-import { findingsText, names, parsePath, parseTalk, readFindings } from "@/lib/marketingPath";
+import { findingsText, names, parsePath, parseTalk, readFindings, sellsInIndia } from "@/lib/marketingPath";
 import { topicTrends } from "@/lib/pageviews";
 import { compare, finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
 import {
@@ -78,6 +78,7 @@ async function complete<T>(
     } catch {
       /* use what arrived, if it is usable */
     }
+    raw = raw.replace(/【(\d+)[^】\n]*】/g, "[$1]"); // one model's way of citing [1]
     routes = routes.filter((r) => r !== opened.route);
     const lastTry = !routes.length || tries === 2 || Date.now() > deadline - 12_000;
     const value = !lastTry && strayScript(raw, `${prompt.system}\n${prompt.user}`) ? null : read(raw, lastTry);
@@ -149,8 +150,8 @@ export async function POST(req: Request) {
   }
 
   const category = brief.match(/^\s*category\s*:\s*(.+)$/im)?.[1].replace(/not known yet\.?/i, "").trim().slice(0, 80) || b.sells.slice(0, 80);
-  // Where there is no stated place: India for Hindi and Hinglish, otherwise where they are.
-  const here = b.language === "english" ? req.headers.get("x-vercel-ip-country") || "IN" : "IN";
+  // Where there is no stated place: India for Hindi, Hinglish and rupee prices, otherwise where they are.
+  const here = b.language === "english" && !sellsInIndia(b.website, `${brief} ${b.place}`) ? req.headers.get("x-vercel-ip-country") || "IN" : "IN";
   const country = new Intl.DisplayNames(["en"], { type: "region" }).of(here) ?? "India";
   const year = new Date().toLocaleDateString("en", { year: "numeric", timeZone: callerTimeZone(req) });
   const own = b.website ? publicUrl(b.website) : null;
@@ -161,20 +162,25 @@ export async function POST(req: Request) {
     const place = b.place || country;
     const [sellers, buyers] = await Promise.all([
       webSearch(`best ${category} brands and shops in ${place}`, { maxResults: 6 }),
-      webSearch(`${category} customer experience complaints worth it ${country}`, { maxResults: 8, sites: FORUMS }),
+      webSearch(`buying ${category} ${country} my experience disappointed or worth it`, { maxResults: 8, sites: FORUMS }),
     ]);
     // Read competitors' own sites in full: what they really offer, at what price.
     const shops = usable(sellers, own).filter((r) => {
       const u = new URL(r.url);
       return !NOT_A_SHOP.test(u.hostname) && u.pathname.split("/").filter(Boolean).length <= 2 && !/\b(best|top|list|guide|\d+)\b/i.test(`${r.title} ${u.pathname.replace(/[-_/]/g, " ")}`);
     }).slice(0, 3);
+    const same = (a: string, z: string) => a.replace(/\/$/, "") === z.replace(/\/$/, "");
     const [read, talk, general] = await Promise.all([
       readPages(shops.map((r) => r.url), 1_800, 9_000),
-      buyers.length ? complete(talkPrompt(b, brief, numbered(buyers)), (raw) => parseTalk(raw, buyers), Math.min(deadline, Date.now() + 22_000)) : [],
+      // A search result shows a few lines of a discussion; the first three are read further.
+      readPages(buyers.slice(0, 3).map((r) => r.url), 3_500, 9_000).then((full) => {
+        const threads = buyers.map((r) => ({ ...r, snippet: [r.snippet, full.find((p) => same(p.url, r.url))?.text].filter(Boolean).join("\n") }));
+        return buyers.length ? complete(talkPrompt(b, brief, numbered(threads)), (raw) => parseTalk(raw, threads), Math.min(deadline, Date.now() + 18_000)) : [];
+      }),
       buyers.length < 3 ? webSearch(`what customers want when choosing ${category} in ${place} ${year}`, { maxResults: 4 }) : [],
     ]);
     const results = usable([...sellers, ...buyers.slice(0, 4), ...general], own)
-      .map((r) => ({ ...r, snippet: read.find((p) => p.url.replace(/\/$/, "") === r.url.replace(/\/$/, ""))?.text ?? r.snippet }));
+      .map((r) => ({ ...r, snippet: read.find((p) => same(p.url, r.url))?.text ?? r.snippet }));
     if (!results.length) {
       return fail(502, "Orbit searched but found nothing useful about your market. Try again, or make Category in the brief simpler. You can also skip this step.");
     }
@@ -376,10 +382,11 @@ export async function POST(req: Request) {
  *  provider's internal pages (people can't check those). */
 function usable(results: SearchResult[], own: string | null): SearchResult[] {
   const bare = (u: string) => new URL(u).hostname.replace(/^www\./, "");
+  const theirs = (u: string) => !!own && (bare(u) === bare(own) || bare(u).endsWith(`.${bare(own)}`));
   const seen = new Set<string>();
   return results.filter((r) => {
     const page = r.url.replace(/[?#].*$/, "").replace(/\/$/, "");
-    if (seen.has(page) || bare(r.url) === "tavily.com" || (own && bare(r.url) === bare(own))) return false;
+    if (seen.has(page) || bare(r.url) === "tavily.com" || theirs(r.url)) return false;
     seen.add(page);
     return true;
   });

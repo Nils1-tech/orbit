@@ -51,7 +51,7 @@ export function brandPrompt(b: Business, page: string): Ask {
 "category": two to five English words a shopper would type to find this kind of business; always in English; no brand name and no place
 "sells": what they sell
 "buyers": who buys
-"where": where they sell, as a short place name
+"where": the town, region or country they sell in, as a short place name; an empty string if they only say online
 "why": why people choose them
 "tone": how the brand should sound, judged from its own words if there is a web page
 "prices": every price and offer given
@@ -65,7 +65,7 @@ export function researchPrompt(b: Business, brief: string, sources: string): Ask
   return ask(
     b,
     `Do a short market study for this owner from the numbered web results. Markdown, under 330 words, in four parts, using exactly these ### headings: ${HEADINGS[b.language].map((h) => `"${h}"`).join(", ")}.
-Part 1: a table of up to four real businesses from the results, with what they offer, their prices if the results give them, and how they pitch it. Leave out list sites, directories and the owner's own business. If the results show no real competitor, say so.
+Part 1: a table of up to four real businesses from the results, with what they offer, their prices if the results give them (otherwise a dash), and how they pitch it. Leave out list sites, directories and the owner's own business. With no real competitor in the results, write one sentence saying that instead of the table.
 Part 2, what buyers care about: up to four short points.
 Part 3, the gap this business can own: one or two sentences. This is your judgement, so say that it is.
 Part 4: three angles for the ads, strongest first, each with one line on why it should work for this business.
@@ -100,7 +100,7 @@ export function pathPrompt(b: Business, brief: string, findings: string, today: 
   "watch": the one thing to count to know whether it is working
   "tool": the part of Orbit that helps with this step, exactly one of ${TOOLS.map((t) => `"${t}"`).join(", ")}, or an empty string if none does. "ads" writes ads and a WhatsApp message, "script" writes a reel, "plan" makes a month plan, "voices" reads customers' messages, "health" finds the weak point, "results" judges running ads
 "ideas": array of 8 more ideas, each of a different kind: posts and reels, ways to be found, partnerships, occasions, ways to bring buyers back, ways to answer a worry, ways to package what they already sell. Each has "idea" (one or two sentences, concrete enough to start today) and "proof" (array of 1 to 3 numbers of the findings it rests on)
-How to weigh the findings: the owner's own results and customers come first. What buyers say online is about other sellers, so treat it as a worry or wish to answer, never as this business's fault or praise. Reader numbers show interest, not sales. Use a finding only for what it really shows, and never state in the text a figure that is not in the findings. If an idea needs something this business does not offer today, say plainly that it is something to consider adding. Do not state money amounts, put the numbers of findings inside the sentences, or promise results.`,
+How to weigh the findings: the owner's own results and customers come first. What buyers say online is about other sellers, so treat it as a worry or wish to answer, never as this business's fault or praise. Reader numbers show interest, not sales. Use a finding only for what it really shows, and never state in the text a figure that is not in the findings. If an idea needs something this business does not offer today, say in the sentence itself that it is something to consider adding, without brackets. Do not state money amounts, put the numbers of findings inside the sentences, or promise results.`,
     block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("findings", findings) + (done ? `${block("already_done", done)}\nThe owner has done these. Do not repeat them; build on them.` : ""),
   );
 }
