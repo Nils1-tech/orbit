@@ -88,10 +88,17 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   in-memory soft caps.
 
 - ORBIT MARKETING (`/marketing`): business form → brand brief → market research → Health check, Trends, Customers, ads, reel script, month plan,
-  Competitors (owner pastes ads from the public ad libraries), Results (owner types spend/clicks/orders) and Ask Orbit.
+  Competitors (Google/YouTube ads looked up, Facebook/Instagram ads pasted from Meta's public library), Results (owner types spend/clicks/orders) and Ask Orbit.
   `lib/marketingHead.ts` holds the last three: competitor hooks and dates must appear word for word in the paste, all sums and
   stop/change/keep verdicts are code (`judge()`), and lessons (`learnedText()`) feed the next ads. No official API gives
-  Indian commercial ads (Meta covers political + EU/UK, Google's dataset EEA + Turkey), so nothing is scraped.
+  Indian commercial ads (Meta covers political + EU/UK, Google's dataset EEA + Turkey), so Meta ads are pasted by the owner.
+  GOOGLE/YOUTUBE ADS: `lib/adsearch.ts` (server; env `SERPAPI_API_KEY`, `adsConnected` in `/api/status`) reads Google's Ads
+  Transparency Center through SerpApi; `lib/marketingAds.ts` (shared) holds types, counts and dates. No key → the search box is
+  hidden and pasting still works. A website lookup keeps only ads leading to that exact site; for a NAME the owner ticks the
+  right advertiser. Free plan ≈250 lookups/month: 1 per competitor + 1 per ad read (not for a YouTube ad whose id is in the
+  list), 6 requests/hour per IP, results reused for 6 h. Who, days and link come from Google, never from the model; words
+  inside pictures can't be read; spend and sales are never stated. The one-button run looks up the first two competitors that
+  have their own website.
   `lib/marketingLearn.ts` holds the health check (code picks the weak point in `findLeak()`, the model gives ONE job), customers'
   words (quotes must be in the paste; `hidePrivate()` strips names, phones and emails in the browser and again on the server)
   and trend maths. `lib/pageviews.ts` (server) reads Wikimedia's free monthly reader counts: no key, generic User-Agent.

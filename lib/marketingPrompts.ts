@@ -100,7 +100,7 @@ export function pathPrompt(b: Business, brief: string, findings: string, today: 
   "watch": the one thing to count to know whether it is working
   "tool": the part of Orbit that helps with this step, exactly one of ${TOOLS.map((t) => `"${t}"`).join(", ")}, or an empty string unless the step itself is that work. "ads" writes ads and a WhatsApp message, "script" writes a reel, "plan" makes a month plan, "voices" reads customers' messages, "health" finds the weak point, "results" judges running ads. Never mention these tools or Orbit in the text of a step
 "ideas": array of 8 more ideas, each of a different kind: posts and reels, ways to be found, partnerships, occasions, ways to bring buyers back, ways to answer a worry, ways to package what they already sell. Each has "idea" (one or two sentences, concrete enough to start today) and "proof" (array of 1 to 3 numbers of the findings it rests on)
-How to weigh the findings: the owner's own results and customers come first. A finding marked "About another seller" shows only what buyers of such things want or fear: never write that this business is praised, liked, chosen or blamed because of it. A finding on a page with this business's name may be about a different business: at most, suggest that the owner reads it and replies. Reader numbers show interest, not sales. Use a finding only for what it really shows, and never state in the text a figure that is not in the findings. If an idea needs something this business does not offer today, say in the sentence itself that it is something to consider adding, without brackets. Do not state money amounts, put the numbers of findings inside the sentences, or promise results.`,
+How to weigh the findings: the owner's own results and customers come first. A finding marked "About another seller" shows only what buyers of such things want or fear: never write that this business is praised, liked, chosen or blamed because of it. A finding on a page with this business's name may be about a different business: at most, suggest that the owner reads it and replies. Reader numbers show interest, not sales. That a competitor has shown an ad for a long time is a hint that it pays, not proof, and what they spend is unknown. Use a finding only for what it really shows, and never state in the text a figure that is not in the findings. If an idea needs something this business does not offer today, say in the sentence itself that it is something to consider adding, without brackets. Do not state money amounts, put the numbers of findings inside the sentences, or promise results.`,
     block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("findings", findings) + (done ? `${block("already_done", done)}\nThe owner has done these. Do not repeat them; build on them.` : ""),
   );
 }
@@ -132,24 +132,24 @@ const known = (b: Business, brief: string, research: string, learned: string) =>
   block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("research_notes", research) +
   (learned ? `${block("lessons", learned)}\nUse the lessons to choose what to say: serve the weak point the health check found, lean on what worked and on what competitors leave unsaid, say things the way customers say them, and time things to the trends. Never copy a competitor's words, never present their facts, prices or offers as this business's, never state a customer's praise as a proven fact, and never quote trend or result figures to customers.` : "");
 
-export function rivalsPrompt(b: Business, brief: string, pasted: string): Ask {
+export function rivalsPrompt(b: Business, brief: string, pasted: string, seen = ""): Ask {
   return ask(
     b,
-    `The owner copied competitors' ads from a public ad library. Study them the way a marketing head would. ${JSON_ONLY} Keys:
-"ads": one entry for each separate ad in the pasted text, at most 12, or an empty array if it contains no ads. Skip menu words, buttons and library labels. Each has:
-  "who": the advertiser's name exactly as pasted, or an empty string
-  "hook": the ad's opening sentence, copied exactly as pasted, in its own language, unchanged
+    `These are competitors' ads from public ad libraries${seen ? ", copied by the owner (pasted_ads) or looked up on Google (google_ads)" : ""}. Study them the way a marketing head would. ${JSON_ONLY} Keys:
+"ads": one entry for each separate ad, at most 12, or an empty array if there are no ads. Skip menu words, buttons and library labels. Each has:
+  "who": the advertiser's name exactly as given, or an empty string
+  "hook": the ad's opening sentence${seen ? ", or the title of the video," : ","} copied exactly as given, in its own language, unchanged
   "type": exactly one of ${AD_TYPES.map((t) => `"${t}"`).join(", ")}
   "offer": the price or deal it gives, or an empty string
   "cta": what it asks people to do, in two or three words, or an empty string
-  "started": the date it started running, copied exactly as pasted, or an empty string
+  "started": the date it started running, copied exactly as given, or an empty string
   "why": one sentence on what this ad does well or badly for its buyer
   "risk": a claim in it that this owner could not use without proof, or an empty string
 "common": array of 2 or 3 things most of these ads say or do
 "gaps": array of 2 or 3 things buyers care about that none of these ads say, and that this business can truthfully say from its own details
 "ideas": array of 3 ad ideas for this business that use those gaps, one sentence each. Never reuse a competitor's wording or facts.
-How long an ad has run is the best hint that it works. You cannot see its sales, clicks or views, so never claim to know them.`,
-    block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("pasted_ads", pasted),
+How long an ad has run is the best hint that it works. You cannot see its sales, clicks, views or cost, so never claim to know them.${seen ? " Of a video you know only the title, so never describe what it shows." : ""}`,
+    block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("pasted_ads", pasted) + block("google_ads", seen),
   );
 }
 

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Loader2, Plus, Send, X } from "lucide-react";
 import ChatMarkdown from "@/components/ChatMarkdown";
 import { Box, CopyButton } from "@/components/marketing/Results";
-import { VERDICTS, changeText, money, reviewText, rivalsText, shortDate, type Review, type Rivals, type Turn, type Verdict } from "@/lib/marketingHead";
+import { VERDICTS, changeText, money, ranFor, reviewText, rivalsText, shortDate, type Review, type Rivals, type Turn, type Verdict } from "@/lib/marketingHead";
 import type { LanguageId } from "@/lib/marketing";
 import type { Citation } from "@/lib/types";
 
@@ -20,22 +20,23 @@ function adLibraries(name: string) {
   return { meta: `https://www.facebook.com/ads/library/?${q}`, google: `https://adstransparency.google.com/?region=${india ? "IN" : "anywhere"}` };
 }
 
-export function RivalsForm({ name, pasted, onName, onPaste }: { name: string; pasted: string; onName: (v: string) => void; onPaste: (v: string) => void }) {
+/** `google` offers the link to Google's ad list, for when Orbit can't look it up itself. */
+export function RivalsForm({ name, pasted, google, onName, onPaste }: { name: string; pasted: string; google: boolean; onName: (v: string) => void; onPaste: (v: string) => void }) {
   const links = name.trim() ? adLibraries(name) : null;
   return (
     <ol className="card mb-4 space-y-5 p-5 text-sm sm:p-6">
       <li>
-        <label className="block font-medium text-ink" htmlFor="rival">1. Who is your competitor?</label>
+        <label className="block font-medium text-ink" htmlFor="rival">1. {google ? "Who is your competitor?" : "Whose Facebook and Instagram ads?"}</label>
         <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
           <input id="rival" className="field sm:max-w-xs" maxLength={80} placeholder="Brand or shop name" value={name} onChange={(e) => onName(e.target.value)} />
           {links && (
             <span className="flex flex-wrap gap-2">
               <a className="btn-outline" href={links.meta} target="_blank" rel="noopener noreferrer">See their Facebook and Instagram ads <ArrowUpRight className="h-4 w-4" /></a>
-              <a className="btn-ghost" href={links.google} target="_blank" rel="noopener noreferrer">Google ads <ArrowUpRight className="h-4 w-4" /></a>
+              {google && <a className="btn-ghost" href={links.google} target="_blank" rel="noopener noreferrer">Google ads <ArrowUpRight className="h-4 w-4" /></a>}
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-xs text-ink-faint">Meta and Google show every business&apos;s running ads to the public. Small shops often run none: try a bigger brand that sells to the same people.</p>
+        <p className="mt-1.5 text-xs text-ink-faint">{google ? "Meta and Google show" : "Facebook and Instagram show"} every business&apos;s running ads to the public. Small shops often run none: try a bigger brand that sells to the same people.</p>
       </li>
       <li>
         <p className="font-medium text-ink">2. Copy a few of their ads</p>
@@ -60,8 +61,9 @@ export function RivalsView({ rivals }: { rivals: Rivals }) {
             <li key={a.hook} className="py-4">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-700">{a.type}</span>
-                {a.days !== null && <span className={a.days === longest && rivals.ads.length > 1 ? "font-semibold text-sage-700" : "text-ink-faint"}>Running {a.days} {a.days === 1 ? "day" : "days"}{a.days === longest && rivals.ads.length > 1 ? ", the longest here" : ""}</span>}
+                {ranFor(a) && <span className={`first-letter:uppercase ${a.days === longest && rivals.ads.length > 1 ? "font-semibold text-sage-700" : "text-ink-faint"}`}>{ranFor(a)}{a.days === longest && rivals.ads.length > 1 ? ", the longest here" : ""}</span>}
                 {a.who && <span className="text-ink-faint">{a.who}</span>}
+                {a.link && <a className="text-sky-700 hover:underline" href={a.link} target="_blank" rel="noopener noreferrer">{a.kind} on Google</a>}
               </p>
               <p className="mt-1.5 break-words text-base text-ink">“{a.hook}”</p>
               <p className="mt-1">{a.why}</p>

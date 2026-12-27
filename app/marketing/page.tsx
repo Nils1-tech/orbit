@@ -9,6 +9,8 @@ import { AdsView, CopyButton, PlanView, ScriptView, saveFile } from "@/component
 import { AskView, EMPTY_ROW, ResultsForm, ReviewView, RivalsForm, RivalsView, type AskTurn, type RowInput } from "@/components/marketing/Head";
 import { HealthForm, HealthView, TrendsView, VoicesForm, VoicesView } from "@/components/marketing/Learn";
 import { IsThisYou, PathView, Progress, TalkView, type FoundPage, type Task } from "@/components/marketing/Path";
+import { AdSearch } from "@/components/marketing/AdSearch";
+import { looksText, wordedAds, type AdLook } from "@/lib/marketingAds";
 import { filledIn, findingsOf, pathText, talkText, typedOnly, type Path, type Said } from "@/lib/marketingPath";
 import { learnedText, madeText, readRows, reviewText, rivalsText, type Review, type Rivals, type Snapshot } from "@/lib/marketingHead";
 import { answered, healthText, hidePrivate, trendsText, voicesText, type Answers, type Health, type Trends, type Voices } from "@/lib/marketingLearn";
@@ -47,6 +49,11 @@ export type MarketingWork = {
   rivalName: string;
   pasted: string;
   rivals: Rivals | null;
+  /** Competitors' own websites found in the research. */
+  shops: string[];
+  /** Google and YouTube ads looked up, and the advertisers the owner says are right. */
+  looks: AdLook[];
+  theirs: string[];
   rows: RowInput[];
   /** What the owner keeps from one order before ad costs. */
   keep: string;
@@ -60,7 +67,7 @@ const BLANK: MarketingWork = {
   business: EMPTY_BUSINESS, brief: "", page: "none", filled: [], research: "", sources: [], talk: [], path: null, skipped: false,
   ads: null, script: null, seconds: 30, style: REEL_STYLES[0], plan: null, claims: {},
   answers: {}, health: null, trends: null, said: "", voices: null,
-  rivalName: "", pasted: "", rivals: null, rows: [EMPTY_ROW], keep: "", results: null, history: [], chat: [],
+  rivalName: "", pasted: "", rivals: null, shops: [], looks: [], theirs: [], rows: [EMPTY_ROW], keep: "", results: null, history: [], chat: [],
 };
 
 const TABS = [
@@ -91,6 +98,7 @@ const WAIT: Record<Step, string> = {
   health: "Finding your weak point… about 5 seconds",
   trends: "Looking up reader numbers and news… about 15 seconds",
   voices: "Reading what they wrote… about 10 seconds",
+  findads: "Looking up their ads… about 10 seconds",
   rivals: "Reading their ads… about 10 seconds",
   results: "Checking your numbers… about 5 seconds",
   ask: "Thinking…",
@@ -102,6 +110,8 @@ const TASKS: Task[] = [
   { id: "trends", label: "Trends in what you sell", state: "wait", note: "" },
   { id: "path", label: "Your path", state: "wait", note: "" },
 ];
+/** Only on servers that can look ads up. */
+const AD_TASK: Task = { id: "findads", label: "Your competitors' Google and YouTube ads", state: "wait", note: "" };
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 class StepError extends Error {
@@ -118,7 +128,12 @@ function merged(w: MarketingWork, step: Step, data: Record<string, unknown>, tod
     const found = page === "read" ? filledIn(brief, business) : {};
     return { ...BLANK, seconds, style, answers, said, rivalName, pasted, rows, keep, history, brief, page, business: { ...business, ...found }, filled: Object.keys(found) as (keyof Business)[] };
   }
-  if (step === "research") return { ...w, research: data.research as string, sources: data.sources as Citation[], talk: (data.talk as Said[]) ?? [] };
+  if (step === "research") return { ...w, research: data.research as string, sources: data.sources as Citation[], talk: (data.talk as Said[]) ?? [], shops: (data.shops as string[]) ?? [] };
+  if (step === "findads") {
+    const looks = data.looks as AdLook[], again = new Set(looks.map((l) => l.query));
+    // Ads that lead to a competitor's own website are theirs. A name can be anybody's, so the owner ticks.
+    return { ...w, looks: [...looks, ...w.looks.filter((l) => !again.has(l.query))].slice(0, 4), theirs: [...new Set([...w.theirs, ...looks.filter((l) => l.site).flatMap((l) => l.sellers.map((s) => s.id))])] };
+  }
   return {
     ...w, [step]: data[step], claims: { ...w.claims, [step]: data.claims ?? [] },
     ...(step === "results" && { history: [...w.history.filter((h) => h.date !== today), { date: today, rows: readRows(w.rows) }].slice(-12) }),
@@ -135,6 +150,8 @@ export default function MarketingStudio() {
   const [found, setFound] = useState<FoundPage[]>([]);
   const [more, setMore] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  /** Whether this server can look up competitors' Google ads. */
+  const [adsOn, setAdsOn] = useState(false);
   const briefRef = useRef<HTMLElement>(null);
   const sellsRef = useRef<HTMLTextAreaElement>(null);
   const researchRef = useRef<HTMLElement>(null);
@@ -155,6 +172,7 @@ export default function MarketingStudio() {
       if (saved?.business && !started.current) setWork({ ...BLANK, ...saved, business: { ...EMPTY_BUSINESS, ...saved.business } });
     });
   }, []);
+  useEffect(() => { fetch("/api/status").then((r) => r.json()).then((s) => setAdsOn(s.adsConnected === true)).catch(() => {}); }, []);
   // Whatever Orbit filled in must be in view, to be checked.
   useEffect(() => { if (work.brief) setMore(true); }, [work.brief !== ""]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (signedIn && started.current) saveMarketing(work); }, [work, signedIn]);
@@ -177,7 +195,7 @@ export default function MarketingStudio() {
         ...(step === "script" && { seconds: w.seconds, style: w.style }),
         ...(step === "health" && { answers: w.answers }),
         ...(step === "voices" && { pasted: hidePrivate(w.said) }),
-        ...(step === "rivals" && { pasted: w.pasted }),
+        ...(step === "rivals" && { pasted: w.pasted, seen: wordedAds(w.looks, w.theirs).slice(0, 12) }),
         ...(step === "results" && { rows: w.rows, keep: w.keep, before: w.history.filter((h) => h.date < localDay()).at(-1) }),
         ...extra,
       }),
@@ -190,14 +208,14 @@ export default function MarketingStudio() {
   const show = (ref: React.RefObject<HTMLElement | null>) => setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   const said = (e: unknown) => (e instanceof StepError ? e.message : "Something went wrong. Please try again.");
 
-  async function run(step: Step, chat: AskTurn[] = []) {
+  async function run(step: Step, chat: AskTurn[] = [], extra: Record<string, unknown> = {}) {
     if (busy) return;
     started.current = true;
     setBusy(step);
     setError(null);
     setTasks(null);
     try {
-      const data = await send(step, work, step === "ask" ? { turns: chat.slice(-9).map(({ role, content }) => ({ role, content })), made: madeText(work.ads, work.plan) } : {});
+      const data = await send(step, work, step === "ask" ? { turns: chat.slice(-9).map(({ role, content }) => ({ role, content })), made: madeText(work.ads, work.plan) } : extra);
       if (step === "ask") setWork((w) => ({ ...w, chat: [...chat, { role: "assistant", content: data.answer as string, sources: data.sources as Citation[] }] }));
       else setWork((w) => merged(w, step, data, localDay()));
       if (step === "brand") show(briefRef);
@@ -221,7 +239,8 @@ export default function MarketingStudio() {
     setFound([]);
     setTasks(null);
     let w = work;
-    const tell = (id: string, state: Task["state"], note = "") => setTasks((t) => (t ?? TASKS).map((x) => (x.id === id ? { ...x, state, note } : x)));
+    const jobs = adsOn ? [...TASKS.slice(0, 2), AD_TASK, ...TASKS.slice(2)] : TASKS;
+    const tell = (id: string, state: Task["state"], note = "") => setTasks((t) => (t ?? jobs).map((x) => (x.id === id ? { ...x, state, note } : x)));
     const take = async (step: Step, extra = {}) => {
       const data = await send(step, w, extra);
       w = merged(w, step, data, localDay());
@@ -238,9 +257,22 @@ export default function MarketingStudio() {
         openDetails();
       }
     };
+    /** What the first two competitors with their own website show on Google and YouTube. */
+    const rivalAds = async () => {
+      const queries = w.shops.slice(0, 2);
+      if (!queries.length) return tell("findads", "done", "No competitor with its own website to look up. Add one under Competitors");
+      tell("findads", "go");
+      try {
+        const looks = (await take("findads", { queries })).looks as AdLook[], shown = looks.filter((l) => l.sellers.length);
+        const n = looks.flatMap((l) => l.sellers).reduce((sum, s) => sum + s.ads, 0);
+        tell("findads", "done", n ? `Found ${count(n, "ad")} for ${shown.map((l) => l.query).join(" and ")}` : `Google lists no ads for ${looks.map((l) => l.query).join(" or ")}`);
+      } catch (e) {
+        tell("findads", "failed", said(e));
+      }
+    };
     try {
       if (!pages.length && !b.website.trim() && !typedOnly(b, work.filled).sells.trim()) return await lookup("");
-      setTasks(TASKS);
+      setTasks(jobs);
       setBusy("brand");
       tell("brand", "go");
       try {
@@ -260,7 +292,8 @@ export default function MarketingStudio() {
         take("research").then((d) => {
           const talk = (d.talk as Said[]).length;
           tell("research", "done", `Read ${count((d.sources as Citation[]).length, "page")}${talk ? `, kept ${count(talk, "comment")} from real buyers` : ""}`);
-        }, (e) => tell("research", "failed", said(e))),
+          return adsOn ? rivalAds() : undefined;
+        }, (e) => { tell("research", "failed", said(e)); if (adsOn) tell("findads", "failed", "This needs your competitors first"); }),
         take("trends").then((d) => {
           const t = d.trends as Trends;
           tell("trends", "done", [t.topics.length && `Three years of interest in ${count(t.topics.length, "topic")}`, t.rising.length && count(t.rising.length, "recent change")].filter(Boolean).join(", "));
@@ -295,6 +328,7 @@ export default function MarketingStudio() {
       work.health ? part("Health check", healthText(work.health)) : "",
       work.trends ? part("Trends", trendsText(work.trends)) : "",
       work.voices ? part("What customers say", voicesText(work.voices)) : "",
+      part("Competitors' Google and YouTube ads", looksText(work.looks, work.theirs)),
       work.rivals ? part("Competitor ads", rivalsText(work.rivals)) : "",
       work.ads ? part("Instagram and Facebook ads", work.ads.social.map((a, i) => `Ad ${i + 1}: ${a.angle}\n\n${socialText(a)}`).join("\n\n---\n\n")) : "",
       work.ads ? part("Google Search ad", googleText(work.ads.google)) : "",
@@ -312,7 +346,7 @@ export default function MarketingStudio() {
   // These need something from the owner first.
   const findings = findingsOf(work);
   const stale = !!work.path && JSON.stringify(findings) !== JSON.stringify(work.path.findings);
-  const filled = tab === "path" ? findings.length >= 2 : tab === "health" ? answered(work.answers) : tab === "voices" ? work.said.trim().length >= 40 : tab === "rivals" ? work.pasted.trim().length >= 40 : tab === "results" ? work.rows.some((r) => Number(r.spend) > 0) : true;
+  const filled = tab === "path" ? findings.length >= 2 : tab === "health" ? answered(work.answers) : tab === "voices" ? work.said.trim().length >= 40 : tab === "rivals" ? work.pasted.trim().length >= 40 || wordedAds(work.looks, work.theirs).length > 0 : tab === "results" ? work.rows.some((r) => Number(r.spend) > 0) : true;
   const isCheck = CHECKS.some((c) => c === tab);
   const learned = CHECKS.filter((c) => work[c]).map((c) => LEARNED[c]);
   /** Shown under a field Orbit filled in from their own pages. */
@@ -361,7 +395,7 @@ export default function MarketingStudio() {
             <div className="sm:col-span-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button type="submit" disabled={!b.name.trim() || !!busy} className="btn-primary">
-                  {busy === "lookup" || (busy && tasks) ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy === "lookup" ? WAIT.lookup : "Researching… about 30 seconds"}</> : <>{work.brief ? "Research it all again" : "Research my business"} <ArrowRight className="h-4 w-4" /></>}
+                  {busy === "lookup" || (busy && tasks) ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy === "lookup" ? WAIT.lookup : `Researching… about ${adsOn ? 40 : 30} seconds`}</> : <>{work.brief ? "Research it all again" : "Research my business"} <ArrowRight className="h-4 w-4" /></>}
                 </button>
                 {!tasks && <button type="button" className="btn-ghost" disabled={!ready || !!busy} onClick={() => run("brand")}>{busy === "brand" ? <><Loader2 className="h-4 w-4 animate-spin" /> {WAIT.brand}</> : "Go step by step"}</button>}
               </div>
@@ -437,7 +471,11 @@ export default function MarketingStudio() {
               {tab !== "ask" && !work[tab] && <p className="mb-4 max-w-2xl text-sm text-ink-soft">{current.about}</p>}
               {tab === "health" && <HealthForm answers={work.answers} onChange={(answers) => patch({ answers })} />}
               {tab === "voices" && <VoicesForm said={work.said} language={b.language} onChange={(said) => patch({ said })} />}
-              {tab === "rivals" && <RivalsForm name={work.rivalName} pasted={work.pasted} onName={(rivalName) => patch({ rivalName })} onPaste={(pasted) => patch({ pasted })} />}
+              {tab === "rivals" && adsOn && (
+                <AdSearch looks={work.looks} theirs={work.theirs} shops={work.shops} busy={busy === "findads"} locked={!!busy} problem={error?.step === "findads" ? error.text : ""}
+                  onFind={(query) => run("findads", [], { queries: [query] })} onTheirs={(theirs) => patch({ theirs })} />
+              )}
+              {tab === "rivals" && <RivalsForm google={!adsOn} name={work.rivalName} pasted={work.pasted} onName={(rivalName) => patch({ rivalName })} onPaste={(pasted) => patch({ pasted })} />}
               {tab === "results" && <ResultsForm rows={work.rows} keep={work.keep} onChange={(rows) => patch({ rows })} onKeep={(keep) => patch({ keep })} />}
               {(tab === "ads" || tab === "script" || tab === "plan") && learned.length > 0 && (
                 <p className="mb-4 text-xs text-ink-faint">This will use what Orbit learned from {new Intl.ListFormat("en").format(learned)}.</p>

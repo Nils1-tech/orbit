@@ -4,7 +4,8 @@
    Shared by the page and the API. */
 
 import { flat, list, obj, readJson, str, type Business } from "./marketing";
-import { madeUpFigures, resultsTable, type Review, type Rivals } from "./marketingHead";
+import { madeUpFigures, ranFor, resultsTable, type Review, type Rivals } from "./marketingHead";
+import { adPage, kindName, sellerLine, shownFor, wordedAds, type AdLook } from "./marketingAds";
 import { ABOUT, LEAKS, quoter, topicLines, type Health, type Trends, type Voices } from "./marketingLearn";
 import type { Citation } from "./types";
 
@@ -90,8 +91,21 @@ export function citedLines(markdown: string, sources: Citation[]): Finding[] {
 
 export type Known = {
   research?: string; sources?: Citation[]; talk?: Said[]; health?: Health | null; trends?: Trends | null;
-  voices?: Voices | null; rivals?: Rivals | null; results?: Review | null;
+  voices?: Voices | null; rivals?: Rivals | null; results?: Review | null; looks?: AdLook[]; theirs?: string[];
 };
+
+/** Competitors' Google and YouTube ads: how many each shows, then the words of the longest-shown. */
+function adFindings(looks: AdLook[] = [], theirs: string[] = []): Finding[] {
+  const lines = looks.flatMap((l) => l.sellers.filter((s) => theirs.includes(s.id)).slice(0, 2).map((s): Finding => ({
+    kind: "rivals", text: `${s.name}${l.site ? ` (${l.query})` : ""}: ${sellerLine(s, l)}`,
+    url: `https://adstransparency.google.com/advertiser/${s.id}?region=${l.india ? "IN" : "anywhere"}`, title: `${s.name}'s ads on Google`,
+  }))).slice(0, 3);
+  const words = wordedAds(looks, theirs).slice(0, 5).map((a): Finding => ({
+    kind: "rivals", text: `${a.who}, ${kindName(a.kind)}${shownFor(a) && ` ${shownFor(a)}`}${a.kind === "video" ? ", titled" : ""}: "${a.words.replace(/\n/g, " ").slice(0, 150)}"`,
+    url: adPage(a, a.india), title: `${a.who}'s ad on Google`,
+  }));
+  return [...lines, ...words];
+}
 
 /** Strongest first: what happened in their own business, then their market, then general interest. */
 export function findingsOf(w: Known): Finding[] {
@@ -101,7 +115,8 @@ export function findingsOf(w: Known): Finding[] {
     ...(w.results ? own("results", resultsTable(w.results).split("\n"), 6) : []),
     ...(w.voices ? own("customers", [...w.voices.moments.map((m) => `Bought for: ${m.moment} ("${m.quote}")`), ...w.voices.words.map((x) => `${x.about}: "${x.quote}"`)], 8) : []),
     ...(w.health ? own("check", [`${LEAKS[w.health.leak].label}. ${LEAKS[w.health.leak].means}`], 1) : []),
-    ...(w.rivals ? own("rivals", w.rivals.ads.map((a) => `${a.who || "A competitor"}${a.days === null ? "" : `, running ${a.days} days`}: "${a.hook}"`), 4) : []),
+    ...(w.rivals ? own("rivals", w.rivals.ads.filter((a) => !a.link).map((a) => `${a.who || "A competitor"}${ranFor(a) && `, ${ranFor(a)}`}: "${a.hook}"`), 4) : []),
+    ...adFindings(w.looks, w.theirs),
     ...citedLines(w.research ?? "", w.sources ?? []).slice(0, 7),
     ...(w.talk ?? []).slice(0, 6).map((s): Finding => ({ kind: "buyers", text: `${s.you ? "On a page with your name, so check if it is you" : "About another seller"}. ${s.about}: "${s.quote}"`, url: s.url, title: s.title })),
     ...(w.trends?.topics ?? []).map((t): Finding => ({ kind: "trend", text: `${t.title}: ${topicLines(t)}`, url: t.url, title: `${t.title} on Wikipedia` })),
@@ -115,7 +130,7 @@ export const readFindings = (v: unknown): Finding[] => list(v).map(obj).flatMap(
   const text = str(f.text, 260).replace(/\s+/g, " ");
   const url = str(f.url, 600);
   return kind && text ? [{ kind, text, ...(/^https?:\/\//.test(url) && { url, title: str(f.title, 200) || url }) }] : [];
-}).slice(0, 36);
+}).slice(0, 44);
 
 export const findingsText = (all: Finding[]) => all.map((f, i) => `[${i + 1}] ${KINDS[f.kind]}: ${f.text}`).join("\n");
 

@@ -15,7 +15,9 @@ import {
 import { answered, answersText, findLeak, hidePrivate, parseHealth, parseTopics, parseTrends, parseVoices, topicText, type Answers, type Trends } from "@/lib/marketingLearn";
 import { citedLines, claimsOf, corrected, findingsText, names, parsePath, parseTalk, readFindings, sellsInIndia, withoutSelf } from "@/lib/marketingPath";
 import { topicTrends } from "@/lib/pageviews";
-import { compare, finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
+import { adsConfigured, findAds, siteOf } from "@/lib/adsearch";
+import { readSeen } from "@/lib/marketingAds";
+import { compare, finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, seenText, type Turn } from "@/lib/marketingHead";
 import {
   adsPrompt, askSystem, brandPrompt, checkPrompt, healthPrompt, moneyNote, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
   checkPathPrompt, pathPrompt, searchPrompt, talkPrompt, topicsPrompt, trendsPrompt, voicesPrompt,
@@ -32,6 +34,8 @@ const tooMany = makeThrottle(15, 60_000);
 // Reading a page and researching a market spend the small monthly web-search allowance.
 const tooManyLookups = makeThrottle(14, 10 * 60_000);
 const LOOKS: Step[] = ["lookup", "brand", "research", "trends"];
+// Ad lookups are the scarcest: about 250 a month on the free plan, up to 5 for one competitor.
+const tooManyAds = makeThrottle(6, 60 * 60_000);
 
 // Where buyers talk to each other, rather than being talked to.
 const FORUMS = ["reddit.com", "quora.com", "mouthshut.com", "trustpilot.com", "tripadvisor.in", "tripadvisor.com", "play.google.com"];
@@ -196,7 +200,22 @@ export async function POST(req: Request) {
       },
       deadline,
     );
-    return made ? reply(200, { research: made, sources: toCitations(results), talk: talk ?? [], read: read.length }) : busy();
+    return made ? reply(200, { research: made, sources: toCitations(results), talk: talk ?? [], read: read.length, shops: [...new Set(shops.map((r) => siteOf(r.url)))] }) : busy();
+  }
+
+  if (step === "findads") {
+    if (!adsConfigured()) return fail(503, "Orbit can't look up Google ads on this server yet. You can still open the ad libraries and paste the ads below.");
+    const asked = [...new Set(list(body.queries).map((q) => text(q, 200)).filter((q) => q.length >= 2))].slice(0, 2);
+    if (!asked.length) return fail(400, "Type your competitor's website or name first.");
+    const social = asked.map(siteOf).find((s) => s && NOT_A_SHOP.test(s));
+    if (social) return fail(400, `Google would show ${social}'s own ads for that link. Type the competitor's own website, or just their name.`);
+    if (tooManyAds(ip)) return fail(429, "You've looked up a lot of ads just now. Please try again in about an hour.");
+    const got = await Promise.all(asked.map((q) => findAds(q, { india: here === "IN", reads: asked.length > 1 ? 2 : 4 })));
+    const looks = got.flatMap((g) => ("look" in g ? [g.look] : []));
+    if (looks.length) return reply(200, { looks });
+    return got.some((g) => "miss" in g && g.miss === "quota")
+      ? fail(503, "Orbit has used up its ad lookups for now. You can still open the ad libraries and paste the ads below.")
+      : fail(502, "Orbit couldn't reach Google's ad list just now. Please try again in a moment.");
   }
 
   /** What the copy claims that the owner never said. Best effort: the page also runs its own
@@ -329,11 +348,12 @@ export async function POST(req: Request) {
 
   if (step === "rivals") {
     const pasted = text(body.pasted, 9_000);
-    if (pasted.length < 40) return fail(400, "Paste the text of at least one competitor ad first.");
+    const seen = readSeen(body.seen).map((a) => ({ ...a, india: here === "IN" }));
+    if (pasted.length < 40 && !seen.length) return fail(400, "Paste the text of at least one competitor ad first.");
     const made = await complete(
-      rivalsPrompt(b, brief, pasted),
+      rivalsPrompt(b, brief, pasted, seenText(seen)),
       (raw, lastTry) => {
-        const r = parseRivals(raw, pasted);
+        const r = parseRivals(raw, pasted, new Date(), seen);
         return r && (lastTry || (r.ads.length > 0 && r.gaps.length > 0 && r.ideas.length >= 2)) ? r : null;
       },
       deadline,

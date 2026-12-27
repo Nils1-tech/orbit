@@ -3,6 +3,7 @@
    the model only explains them. */
 
 import { quoter, topicText, type Health, type Trends, type Voices, LEAKS } from "./marketingLearn";
+import { adPage, kindName, shownFor, type SeenAd } from "./marketingAds";
 import type { Path, Said } from "./marketingPath";
 import { NUMBER, digits, flat, list, obj, readJson, str, unique, type AdPack, type MarketingPlan } from "./marketing";
 
@@ -14,7 +15,11 @@ export type RivalAd = {
   who: string; hook: string; type: string; offer: string; cta: string; why: string; risk: string;
   /** Days since the ad's own "started running" date; null when the pasted text had none. */
   days: number | null;
+  /** For an ad Orbit looked up on Google: what it is, when it was last shown, and its own page. */
+  kind?: string; last?: string; link?: string;
 };
+/** How long an ad has run, as text; "" when nobody knows. */
+export const ranFor = (a: RivalAd) => (a.last ? shownFor(a) : a.days === null ? "" : `running ${a.days} ${a.days === 1 ? "day" : "days"}`);
 export type Rivals = { ads: RivalAd[]; common: string[]; gaps: string[]; ideas: string[] };
 
 /** Whole days since a date like "12 Dec 2026" or "Dec 12, 2026"; null if there is none, or it's in the future. */
@@ -25,17 +30,25 @@ export function daysSince(text: string, now = new Date()): number | null {
   return Number.isFinite(days) && days >= 0 ? days : null;
 }
 
-/** The hook and the date must be in what the owner pasted, word for word: an ad nobody ran
- *  must never be shown as a competitor's. Longest-running first. */
-export function parseRivals(text: string, pasted: string, now = new Date()): Rivals | null {
+/** The looked-up ads as the model reads them. */
+export const seenText = (ads: SeenAd[]) => ads.map((a) => `Advertiser: ${a.who}\nKind: ${kindName(a.kind)}\n${a.kind === "video" ? "Title of the video" : "Words"}: ${a.words}`).join("\n\n");
+
+/** The hook and the date must be in what the owner pasted or Orbit looked up, word for word: an
+ *  ad nobody ran must never be shown as a competitor's. For a looked-up ad, who, when and where
+ *  come from Google and not from the model. Longest-running first. */
+export function parseRivals(text: string, pasted: string, now = new Date(), seen: (SeenAd & { india?: boolean })[] = []): Rivals | null {
   const j = readJson(text);
   if (!j || !Array.isArray(j.ads)) return null;
-  const quoted = quoter(pasted);
-  const ads = list(j.ads).map(obj).map((a) => ({
+  const quoted = quoter(`${pasted}\n${seen.map((a) => `${a.who}\n${a.words}`).join("\n")}`);
+  const found = (hook: string) => {
+    const a = seen.find((x) => flat(x.words).includes(flat(hook)));
+    return a && !flat(pasted).includes(flat(hook)) ? { who: a.who, days: a.days, kind: kindName(a.kind), last: a.last, link: adPage(a, a.india) } : null;
+  };
+  const ads = list(j.ads).map(obj).map((a): RivalAd => ({
     who: quoted(a.who, 80), hook: quoted(a.hook, 300), type: AD_TYPES.find((t) => flat(t) === flat(str(a.type))) ?? "Other",
     offer: str(a.offer, 160), cta: str(a.cta, 60), why: str(a.why, 300), risk: str(a.risk, 200),
     days: daysSince(quoted(a.started, 80), now),
-  })).filter((a, i, all) => a.hook && all.findIndex((x) => x.hook === a.hook) === i)
+  })).map((a) => (a.hook ? { ...a, ...found(a.hook) } : a)).filter((a, i, all) => a.hook && all.findIndex((x) => x.hook === a.hook) === i)
     .sort((a, b) => (b.days ?? -1) - (a.days ?? -1)).slice(0, 12);
   const lines = (v: unknown) => unique(list(v).map((x) => str(x, 300))).slice(0, 4);
   return { ads, common: lines(j.common), gaps: lines(j.gaps), ideas: lines(j.ideas) };
@@ -191,7 +204,7 @@ export function learnedText({ path, talk, health, trends, voices, rivals, result
     voices && part(900, "Customers' own words:", ...voices.words.slice(0, 7).map((w) => `- ${w.about}: "${w.quote.slice(0, 120)}"`), voices.moments.length > 0 && `They buy when: ${voices.moments.map((m) => m.moment).join("; ")}`),
     !!talk?.length && part(600, "What buyers say online about other sellers, not this one:", ...talk.filter((s) => !s.you).slice(0, 5).map((s) => `- ${s.about}: "${s.quote.slice(0, 110)}"`)),
     rivals?.ads.length && part(900, "Competitor ads the owner found:",
-      ...rivals.gaps.map((g) => `Nobody says: ${g}`), ...rivals.ads.slice(0, 4).map((a) => `- ${a.type}${a.days === null ? "" : `, running ${a.days} days`}: ${a.hook.slice(0, 110)}`)),
+      ...rivals.gaps.map((g) => `Nobody says: ${g}`), ...rivals.ads.slice(0, 4).map((a) => `- ${a.type}${ranFor(a) && `, ${ranFor(a)}`}: ${a.hook.slice(0, 110)}`)),
     results && part(1_100, "The owner's own ad results:", resultsTable(results), results.test && `Test next: ${results.test}`),
   ].filter(Boolean).join("\n\n");
 }
@@ -205,8 +218,8 @@ export function madeText(ads: AdPack | null, plan: MarketingPlan | null): string
 }
 
 export const rivalsText = (r: Rivals) => [
-  ...r.ads.map((a, i) => [`${i + 1}. ${a.who || "Unnamed"} (${a.type}${a.days === null ? "" : `, running ${a.days} days`})`, `Opens with: ${a.hook}`,
-    a.offer && `Offer: ${a.offer}`, a.cta && `Button: ${a.cta}`, a.why, a.risk && `Don't copy: ${a.risk}`].filter(Boolean).join("\n")),
+  ...r.ads.map((a, i) => [`${i + 1}. ${a.who || "Unnamed"} (${a.type}${ranFor(a) && `, ${ranFor(a)}`})`, `Opens with: ${a.hook}`,
+    a.offer && `Offer: ${a.offer}`, a.cta && `Button: ${a.cta}`, a.why, a.risk && `Don't copy: ${a.risk}`, a.link].filter(Boolean).join("\n")),
   ["What they have in common", ...r.common.map((x) => `- ${x}`)].join("\n"),
   ["What nobody says", ...r.gaps.map((x) => `- ${x}`)].join("\n"),
   ["Ideas for your ads", ...r.ideas.map((x) => `- ${x}`)].join("\n"),
