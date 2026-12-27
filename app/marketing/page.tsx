@@ -214,7 +214,7 @@ export default function MarketingStudio() {
 
   /** One button: read the business, study its market and trends, then draw the path. With only
    *  a name, Orbit first asks which of the pages it found are really theirs. */
-  async function auto(urls: string[] = []) {
+  async function auto(pages: FoundPage[] = []) {
     if (busy) return;
     started.current = true;
     setError(null);
@@ -231,23 +231,23 @@ export default function MarketingStudio() {
     const lookup = async (sorry: string) => {
       setTasks(null);
       setBusy("lookup");
-      const pages = (await send("lookup", w)).found as FoundPage[];
-      setFound(pages);
-      if (!pages.length) {
+      const seen = (await send("lookup", w)).found as FoundPage[];
+      setFound(seen);
+      if (!seen.length) {
         setError({ step: "brand", text: `${sorry}Orbit found nothing online that is clearly “${b.name.trim()}”. Write a line about what you sell, and it will do the rest.` });
         openDetails();
       }
     };
     try {
-      if (!urls.length && !b.website.trim() && !typedOnly(b, work.filled).sells.trim()) return await lookup("");
+      if (!pages.length && !b.website.trim() && !typedOnly(b, work.filled).sells.trim()) return await lookup("");
       setTasks(TASKS);
       setBusy("brand");
       tell("brand", "go");
       try {
-        const data = await take("brand", { urls });
+        const data = await take("brand", { pages: pages.map(({ url, snippet }) => ({ url, snippet })) });
         tell("brand", "done", w.page === "read" ? `Read ${count(Number(data.pages) || 1, "page")} about you` : w.page === "failed" ? "Couldn't open your page, so this uses what you typed" : "Used what you typed");
       } catch (e) {
-        if (e instanceof StepError && e.status === 422 && !urls.length) return await lookup("That link wouldn't open. ");
+        if (e instanceof StepError && e.status === 422 && !pages.length) return await lookup("That link wouldn't open. ");
         setTasks(null);
         setError({ step: "brand", text: said(e) });
         return;

@@ -48,7 +48,7 @@ export function brandPrompt(b: Business, page: string): Ask {
   return ask(
     b,
     `Write a brand brief the owner can correct. ${JSON_ONLY} Every value is plain text of one or two short sentences. Copy every price, year, place and product name exactly as given. Use an empty string where the details and page say nothing. Keys:
-"category": two to five English words a shopper would type to find this kind of business; always in English; no brand name and no place
+"category": two to six English words a shopper would type to find this kind of business, with the level or kind if that matters; always in English; no brand name and no place
 "sells": what they sell
 "buyers": who buys
 "where": the town, region or country they sell in, as a short place name; an empty string if they only say online
@@ -98,7 +98,7 @@ export function pathPrompt(b: Business, brief: string, findings: string, today: 
   "proof": array of 1 to 3 numbers of the findings it rests on
   "when": exactly one of ${WHEN.map((w) => `"${w}"`).join(", ")}, always in English
   "watch": the one thing to count to know whether it is working
-  "tool": the part of Orbit that helps with this step, exactly one of ${TOOLS.map((t) => `"${t}"`).join(", ")}, or an empty string if none does. "ads" writes ads and a WhatsApp message, "script" writes a reel, "plan" makes a month plan, "voices" reads customers' messages, "health" finds the weak point, "results" judges running ads
+  "tool": the part of Orbit that helps with this step, exactly one of ${TOOLS.map((t) => `"${t}"`).join(", ")}, or an empty string if none does. "ads" writes ads and a WhatsApp message, "script" writes a reel, "plan" makes a month plan, "voices" reads customers' messages, "health" finds the weak point, "results" judges running ads. Never mention these tools or Orbit in the text of a step
 "ideas": array of 8 more ideas, each of a different kind: posts and reels, ways to be found, partnerships, occasions, ways to bring buyers back, ways to answer a worry, ways to package what they already sell. Each has "idea" (one or two sentences, concrete enough to start today) and "proof" (array of 1 to 3 numbers of the findings it rests on)
 How to weigh the findings: the owner's own results and customers come first. A finding marked "About another seller" shows only what buyers of such things want or fear: never write that this business is praised, liked, chosen or blamed because of it. A finding on a page with this business's name may be about a different business: at most, suggest that the owner reads it and replies. Reader numbers show interest, not sales. Use a finding only for what it really shows, and never state in the text a figure that is not in the findings. If an idea needs something this business does not offer today, say in the sentence itself that it is something to consider adding, without brackets. Do not state money amounts, put the numbers of findings inside the sentences, or promise results.`,
     block("business_details", details(b)) + block("brand_brief", knownFacts(brief)) + block("findings", findings) + (done ? `${block("already_done", done)}\nThe owner has done these. Do not repeat them; build on them.` : ""),

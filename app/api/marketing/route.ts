@@ -9,7 +9,7 @@ import { METERED } from "@/lib/plans";
 import { mostlyIn, replyNotes, strayScript } from "@/lib/language";
 import {
   GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, adsCopy, claimsIn, factsOf, googleReady, parseAds, parseBrief, parseClaims,
-  parsePlan, parseScript, planCopy, readJson, str, scriptCopy, scriptFits,
+  list, obj, parsePlan, parseScript, planCopy, readJson, str, scriptCopy, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
 import { answered, answersText, findLeak, hidePrivate, parseHealth, parseTopics, parseTrends, parseVoices, topicText, type Answers, type Trends } from "@/lib/marketingLearn";
@@ -110,8 +110,8 @@ export async function POST(req: Request) {
   const learned = text(body.learned, 5_500);
   if (!b.name) return fail(400, "Add your business name first.");
   // Pages the owner confirmed are about them.
-  const urls = (Array.isArray(body.urls) ? body.urls : []).map((u) => publicUrl(text(u, 600))).filter((u): u is string => !!u).slice(0, 4);
-  if (step !== "lookup" && (step === "brand" ? !b.sells && !b.website && !urls.length : !brief)) return fail(400, "Tell Orbit what you sell, or add your website.");
+  const picked = list(body.pages).map(obj).map((p) => ({ url: publicUrl(text(p.url, 600)) ?? "", snippet: text(p.snippet, 800) })).filter((p) => p.url).slice(0, 4);
+  if (step !== "lookup" && (step === "brand" ? !b.sells && !b.website && !picked.length : !brief)) return fail(400, "Tell Orbit what you sell, or add your website.");
   if (!anyProviderConfigured()) return fail(503, "Orbit isn't connected to an AI model on this server yet, so it can't write this.");
   if (LOOKS.includes(step) && tooManyLookups(ip)) {
     return fail(429, "You've read a lot of brands just now. Please try again in about 10 minutes.");
@@ -127,13 +127,15 @@ export async function POST(req: Request) {
   if (step === "lookup") {
     if (!searchConfigured()) return fail(503, "Web search isn't connected on this server. Write a line about what you sell, and Orbit will work from that.");
     const found = usable(await webSearch(`${b.name} ${b.place}`.trim(), { maxResults: 8 }), null).filter((r) => names(r, b.name));
-    return reply(200, { found: found.slice(0, 6).map((r) => ({ title: r.title, url: r.url, snippet: r.snippet.replace(/\s+/g, " ").slice(0, 180) })) });
+    return reply(200, { found: found.slice(0, 6).map((r) => ({ title: r.title, url: r.url, snippet: r.snippet.replace(/\s+/g, " ") })) });
   }
 
   if (step === "brand") {
     const url = b.website ? publicUrl(b.website) : null;
     const site = url ? await readSite(url) : { text: "", pages: 0 };
-    const others = urls.length ? await readPages(urls, 3_000) : [];
+    const opened = picked.length ? await readPages(picked.map((p) => p.url), 3_000) : [];
+    // Social and listing pages often refuse to open; what the search showed of them still counts.
+    const others = picked.map((p) => ({ url: p.url, text: opened.find((o) => o.url.replace(/\/$/, "") === p.url.replace(/\/$/, ""))?.text || p.snippet })).filter((p) => p.text);
     const page = [site.text, ...others.map((p) => `Page ${p.url}\n${p.text}`)].filter(Boolean).join("\n\n");
     // Without the page or a description there is nothing true to write a brief from.
     if (!page && !b.sells) return fail(422, "Orbit couldn't open that link. Write a line about what you sell, and it will work from that.");
@@ -146,7 +148,7 @@ export async function POST(req: Request) {
       },
       deadline,
     );
-    return made ? reply(200, { brief: made, page: page ? "read" : b.website || urls.length ? "failed" : "none", pages: site.pages + others.length }) : busy();
+    return made ? reply(200, { brief: made, page: page ? "read" : b.website || picked.length ? "failed" : "none", pages: site.pages + others.length }) : busy();
   }
 
   const category = brief.match(/^\s*category\s*:\s*(.+)$/im)?.[1].replace(/not known yet\.?/i, "").trim().slice(0, 80) || b.sells.slice(0, 80);
@@ -161,7 +163,7 @@ export async function POST(req: Request) {
     if (!searchConfigured()) return fail(503, "Web search isn't connected on this server, so Orbit can't research your market.");
     const place = b.place || country;
     const [sellers, buyers] = await Promise.all([
-      webSearch(`best ${category} brands and shops in ${place}`, { maxResults: 6 }),
+      webSearch(`best ${category} in ${place} price reviews`, { maxResults: 6 }),
       webSearch(`buying ${category} ${country} my experience disappointed or worth it`, { maxResults: 8, sites: FORUMS }),
     ]);
     // Read competitors' own sites in full: what they really offer, at what price.

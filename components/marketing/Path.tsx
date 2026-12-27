@@ -33,7 +33,7 @@ export function Progress({ tasks }: { tasks: Task[] }) {
 export type FoundPage = { title: string; url: string; snippet: string };
 
 /** Names repeat, so Orbit never decides on its own which business is the owner's. */
-export function IsThisYou({ name, pages, busy, onUse, onNone }: { name: string; pages: FoundPage[]; busy: boolean; onUse: (urls: string[]) => void; onNone: () => void }) {
+export function IsThisYou({ name, pages, busy, onUse, onNone }: { name: string; pages: FoundPage[]; busy: boolean; onUse: (pages: FoundPage[]) => void; onNone: () => void }) {
   const [mine, setMine] = useState<string[]>([]);
   return (
     <div className="card mt-5 p-5 text-sm sm:p-6">
@@ -44,13 +44,13 @@ export function IsThisYou({ name, pages, busy, onUse, onNone }: { name: string; 
           <li key={p.url} className="py-3">
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-clay-500" checked={mine.includes(p.url)} onChange={(e) => setMine(e.target.checked ? [...mine, p.url].slice(-4) : mine.filter((u) => u !== p.url))} />
-              <span className="min-w-0"><span className="font-medium text-ink">{p.title}</span><span className="block truncate text-xs text-sky-700">{p.url}</span><span className="mt-0.5 block break-words text-xs text-ink-soft">{p.snippet}</span></span>
+              <span className="min-w-0"><span className="font-medium text-ink">{p.title}</span><span className="block truncate text-xs text-sky-700">{p.url}</span><span className="mt-0.5 line-clamp-2 break-words text-xs text-ink-soft">{p.snippet}</span></span>
             </label>
           </li>
         ))}
       </ul>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className="btn-primary" disabled={!mine.length || busy} onClick={() => onUse(mine)}>Yes, research with these <ArrowRight className="h-4 w-4" /></button>
+        <button type="button" className="btn-primary" disabled={!mine.length || busy} onClick={() => onUse(pages.filter((p) => mine.includes(p.url)))}>Yes, research with these <ArrowRight className="h-4 w-4" /></button>
         <button type="button" className="btn-ghost" onClick={onNone}>None of these</button>
       </div>
     </div>
