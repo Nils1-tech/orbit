@@ -3,6 +3,7 @@
    the model only explains them. */
 
 import { quoter, topicText, type Health, type Trends, type Voices, LEAKS } from "./marketingLearn";
+import type { Path, Said } from "./marketingPath";
 import { NUMBER, digits, flat, list, obj, readJson, str, unique, type AdPack, type MarketingPlan } from "./marketing";
 
 /* ---------- Competitor ads ---------- */
@@ -176,16 +177,19 @@ export function finished(raw: string, lastTry: boolean): string | null {
 
 export type Turn = { role: "user" | "assistant"; content: string };
 
-export type Lessons = { health?: Health | null; trends?: Trends | null; voices?: Voices | null; rivals?: Rivals | null; results?: Review | null };
+export type Lessons = { path?: Path | null; talk?: Said[]; health?: Health | null; trends?: Trends | null; voices?: Voices | null; rivals?: Rivals | null; results?: Review | null };
 
 /** What the owner has found out so far, for the next ads, reel, plan and answers. Each part has
  *  its own limit so that one long part can't push out another. */
-export function learnedText({ health, trends, voices, rivals, results }: Lessons): string {
+export function learnedText({ path, talk, health, trends, voices, rivals, results }: Lessons): string {
   const part = (max: number, ...lines: (string | false | null | undefined)[]) => lines.filter(Boolean).join("\n").slice(0, max);
+  const next = path?.steps.find((s) => !s.done);
   return [
+    next && part(300, `Next step on the owner's path: ${next.title}. ${next.why}`),
     health && part(500, `Health check: ${LEAKS[health.leak].label}.${health.young ? " The business is in its first year." : ""}`, `Chosen job this week: ${health.step}`),
     trends && part(700, "Trends:", ...trends.topics.map((t) => `- ${topicText(t)}`), ...trends.rising.map((r) => `- ${r.text}`), `Timing: ${trends.now}`),
     voices && part(900, "Customers' own words:", ...voices.words.slice(0, 7).map((w) => `- ${w.about}: "${w.quote.slice(0, 120)}"`), voices.moments.length > 0 && `They buy when: ${voices.moments.map((m) => m.moment).join("; ")}`),
+    !!talk?.length && part(600, "What buyers say online about other sellers, not this one:", ...talk.slice(0, 5).map((s) => `- ${s.about}: "${s.quote.slice(0, 110)}"`)),
     rivals?.ads.length && part(900, "Competitor ads the owner found:",
       ...rivals.gaps.map((g) => `Nobody says: ${g}`), ...rivals.ads.slice(0, 4).map((a) => `- ${a.type}${a.days === null ? "" : `, running ${a.days} days`}: ${a.hook.slice(0, 110)}`)),
     results && part(1_100, "The owner's own ad results:", resultsTable(results), results.test && `Test next: ${results.test}`),

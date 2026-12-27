@@ -1,0 +1,153 @@
+"use client";
+
+/* Orbit doing the legwork: progress while it researches, "is this you?", what buyers say
+   online, and the path it recommends with the finding behind every step. */
+
+import { useState } from "react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, Check, Circle, Loader2 } from "lucide-react";
+import { Box, CopyButton } from "@/components/marketing/Results";
+import { KINDS, WHEN, nextStep, pathText, talkText, type Finding, type Path, type PathTool, type Said } from "@/lib/marketingPath";
+
+/* ---------- Progress ---------- */
+
+export type Task = { id: string; label: string; state: "wait" | "go" | "done" | "failed"; note: string };
+
+export function Progress({ tasks }: { tasks: Task[] }) {
+  return (
+    <ul className="card mt-5 space-y-3 p-5 text-sm sm:p-6" aria-live="polite">
+      {tasks.map((t) => (
+        <li key={t.id} className="flex items-start gap-3">
+          <span className="mt-0.5 shrink-0">
+            {t.state === "go" ? <Loader2 className="h-4 w-4 animate-spin text-clay-500" /> : t.state === "done" ? <Check className="h-4 w-4 text-sage-700" />
+              : t.state === "failed" ? <AlertTriangle className="h-4 w-4 text-clay-600" /> : <Circle className="h-4 w-4 text-line" />}
+          </span>
+          <span><span className={t.state === "wait" ? "text-ink-faint" : "font-medium text-ink"}>{t.label}</span>{t.note && <span className="block text-xs text-ink-soft">{t.note}</span>}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ---------- Is this you? ---------- */
+
+export type FoundPage = { title: string; url: string; snippet: string };
+
+/** Names repeat, so Orbit never decides on its own which business is the owner's. */
+export function IsThisYou({ name, pages, busy, onUse, onNone }: { name: string; pages: FoundPage[]; busy: boolean; onUse: (urls: string[]) => void; onNone: () => void }) {
+  const [mine, setMine] = useState<string[]>([]);
+  return (
+    <div className="card mt-5 p-5 text-sm sm:p-6">
+      <p className="font-medium text-ink">Which of these pages are about your business?</p>
+      <p className="mt-1 text-ink-soft">Other businesses can share the name “{name}”, so tick only your own.</p>
+      <ul className="mt-4 divide-y divide-line">
+        {pages.map((p) => (
+          <li key={p.url} className="py-3">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-clay-500" checked={mine.includes(p.url)} onChange={(e) => setMine(e.target.checked ? [...mine, p.url].slice(-4) : mine.filter((u) => u !== p.url))} />
+              <span className="min-w-0"><span className="font-medium text-ink">{p.title}</span><span className="block truncate text-xs text-sky-700">{p.url}</span><span className="mt-0.5 block break-words text-xs text-ink-soft">{p.snippet}</span></span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="btn-primary" disabled={!mine.length || busy} onClick={() => onUse(mine)}>Yes, research with these <ArrowRight className="h-4 w-4" /></button>
+        <button type="button" className="btn-ghost" onClick={onNone}>None of these</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Buyers online ---------- */
+
+export function TalkView({ talk }: { talk: Said[] }) {
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-ink">What buyers say online</h3><CopyButton text={talkText(talk)} /></div>
+      <p className="mt-1 text-xs text-ink-faint">Copied from public forums and review sites. These are about other sellers, not you, so use them to see what buyers want and fear.</p>
+      <ul className="mt-3 grid gap-4 text-sm md:grid-cols-2">
+        {talk.map((s) => (
+          <li key={s.quote}>
+            <p className="break-words text-ink">“{s.quote}”</p>
+            <p className="mt-0.5 flex gap-2 text-xs"><span className="shrink-0 text-ink-faint">{s.about}</span><a href={s.url} target="_blank" rel="noopener noreferrer" className="truncate text-sky-700 hover:underline">{s.title}</a></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ---------- The path ---------- */
+
+const TOOL_LABEL: Record<PathTool, string> = {
+  ads: "Write the ads", script: "Write the reel", plan: "Plan the month", voices: "Read your customers' words", health: "Do the health check", results: "Judge your ads",
+};
+
+function Proof({ numbers, findings }: { numbers: number[]; findings: Finding[] }) {
+  return (
+    <ul className="mt-3 space-y-1.5 border-l-2 border-sky-100 pl-3 text-xs text-ink-soft">
+      {numbers.map((n) => {
+        const f = findings[n - 1];
+        return (
+          <li key={n} className="break-words">
+            <span className="font-medium text-sky-700">{KINDS[f.kind]}:</span> {f.text}
+            {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-sky-700 hover:underline">Source <ArrowUpRight className="h-3 w-3" /></a>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function PathView({ path, stale, onDone, onOpen }: { path: Path; stale: boolean; onDone: (step: number, done: boolean) => void; onOpen: (tool: PathTool) => void }) {
+  const now = nextStep(path);
+  const finished = path.steps.filter((s) => s.done).length;
+  return (
+    <div className="space-y-5">
+      {(stale || !now) && <p className="rounded-xl bg-sky-100 px-4 py-3 text-sm text-sky-700">{!now ? "All steps done. Update your path to get the next ones." : "Orbit has learned more since it drew this path. Update it to use everything."}</p>}
+      <Box title="Your biggest opening" action={<CopyButton text={pathText(path)} />}>
+        <p className="font-serif text-xl leading-snug text-ink">{path.opening}</p>
+        <Proof numbers={path.proof} findings={path.findings} />
+      </Box>
+
+      <Box title={finished ? `Your path: ${finished} of ${path.steps.length} done` : "Your path, in order"}>
+        <ol className="divide-y divide-line">
+          {path.steps.map((s, i) => (
+            <li key={s.title} className="flex gap-4 py-5 first:pt-1 last:pb-1">
+              <input type="checkbox" aria-label={`Done: ${s.title}`} className="mt-1.5 h-5 w-5 shrink-0 accent-sage-700" checked={!!s.done} onChange={(e) => onDone(i, e.target.checked)} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-xs">
+                  {s === now && <span className="rounded-full bg-clay-500 px-2.5 py-0.5 font-medium text-white">Start here</span>}
+                  <span className="text-ink-faint">{WHEN[s.when]}</span>
+                </p>
+                <h4 className={`mt-1 text-base font-semibold ${s.done ? "text-ink-faint line-through" : "text-ink"}`}>{i + 1}. {s.title}</h4>
+                {!s.done && (
+                  <>
+                    <p className="mt-1 text-ink">{s.how}</p>
+                    <p className="mt-2"><span className="font-medium text-ink">Why:</span> {s.why}</p>
+                    <Proof numbers={s.proof} findings={path.findings} />
+                    {s.watch && <p className="mt-3"><span className="font-medium text-ink">Count this:</span> {s.watch}</p>}
+                    {s.tool && <button type="button" className="btn-outline mt-3" onClick={() => onOpen(s.tool as PathTool)}>{TOOL_LABEL[s.tool]} <ArrowRight className="h-4 w-4" /></button>}
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Box>
+
+      {path.ideas.length > 0 && (
+        <Box title="More ideas to try">
+          <ul className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+            {path.ideas.map((x) => (
+              <li key={x.text}>
+                <p className="text-ink">{x.text}</p>
+                <details className="mt-1 text-xs"><summary className="cursor-pointer text-ink-faint">What it&apos;s based on</summary><Proof numbers={x.proof} findings={path.findings} /></details>
+              </li>
+            ))}
+          </ul>
+        </Box>
+      )}
+      <p className="text-xs text-ink-faint">Buyers&apos; words are copied exactly; market lines are Orbit&apos;s summary of the page they link to, so open the source before you rely on one. What to do about it all is Orbit&apos;s judgement: weigh it against what you know about your business.</p>
+    </div>
+  );
+}

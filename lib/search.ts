@@ -52,10 +52,11 @@ function clampN(n: number, hi: number): number {
 }
 
 /** Google Programmable Search (Custom Search JSON API). */
-async function googleSearch(query: string, maxResults: number, site?: string): Promise<SearchResult[]> {
+async function googleSearch(query: string, maxResults: number, site?: string, sites?: string[]): Promise<SearchResult[]> {
   const key = process.env.GOOGLE_SEARCH_API_KEY!;
   const cx = process.env.GOOGLE_SEARCH_CX!;
   const num = clampN(maxResults, 10);
+  if (sites?.length) query = `${query.slice(0, 200)} (${sites.map((s) => `site:${s}`).join(" OR ")})`;
   const url =
     `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(key)}` +
     `&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(query.slice(0, 400))}&num=${num}` +
@@ -75,7 +76,7 @@ async function googleSearch(query: string, maxResults: number, site?: string): P
 }
 
 /** Tavily search (LLM-oriented extracts). */
-async function tavilySearch(query: string, maxResults: number, site?: string): Promise<SearchResult[]> {
+async function tavilySearch(query: string, maxResults: number, site?: string, sites?: string[]): Promise<SearchResult[]> {
   const key = process.env.ORBIT_SEARCH_API_KEY!;
   const resp = await fetch("https://api.tavily.com/search", {
     method: "POST",
@@ -86,7 +87,7 @@ async function tavilySearch(query: string, maxResults: number, site?: string): P
       max_results: clampN(maxResults, 8),
       search_depth: "basic",
       include_answer: false,
-      ...(site ? { include_domains: [site] } : {}),
+      ...(site || sites?.length ? { include_domains: site ? [site] : sites } : {}),
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -120,16 +121,17 @@ const MAX_RECENT = 200;
 
 /** Run a web search via the active provider. Returns [] on any failure.
  *  With `site`, only pages on that site, or pages that name it, are returned: a site with a
- *  similar name must never stand in for the one the person asked about. */
+ *  similar name must never stand in for the one the person asked about. `sites` limits the
+ *  search to a list of sites. */
 export async function webSearch(
   query: string,
-  { maxResults = 5, site }: { maxResults?: number; site?: string } = {},
+  { maxResults = 5, site, sites }: { maxResults?: number; site?: string; sites?: string[] } = {},
 ): Promise<SearchResult[]> {
   const q = (query || "").trim();
   const run = googleConfigured() ? googleSearch : tavilyConfigured() ? tavilySearch : null;
   if (!q || !run) return [];
 
-  const key = `${site ?? ""}|${maxResults}|${q.toLowerCase()}`;
+  const key = `${site ?? sites?.join() ?? ""}|${maxResults}|${q.toLowerCase()}`;
   const hit = _recent.get(key);
   if (hit && Date.now() - hit.at < REUSE_MS) return hit.results;
 
@@ -143,7 +145,7 @@ export async function webSearch(
         );
       }
     } else {
-      results = await run(q, maxResults);
+      results = await run(q, maxResults, undefined, sites);
     }
     if (results.length) {
       if (_recent.size >= MAX_RECENT) _recent.delete(_recent.keys().next().value!);
@@ -173,26 +175,69 @@ export function publicUrl(input: string): string | null {
   }
 }
 
-/** The readable text of one web page, or "" when it can't be read (blocked, private, down). */
-export async function readPage(url: string, maxChars = 6_000): Promise<string> {
-  if (!tavilyConfigured()) return "";
+export type PageText = { url: string; text: string; links: { text: string; url: string }[] };
+
+/** The readable text of up to five web pages in one request. Pages that can't be read
+ *  (blocked, private, down) are left out. */
+export async function readPages(urls: string[], maxChars = 6_000, timeoutMs = 15_000): Promise<PageText[]> {
+  if (!tavilyConfigured() || !urls.length) return [];
   try {
     const resp = await fetch("https://api.tavily.com/extract", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.ORBIT_SEARCH_API_KEY}` },
-      body: JSON.stringify({ urls: [url], extract_depth: "basic", format: "text" }),
-      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ urls: urls.slice(0, 5), extract_depth: "basic", format: "markdown" }),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!resp.ok) {
       refused("Tavily page", resp.status);
-      return "";
+      return [];
     }
-    const data = (await resp.json()) as { results?: { raw_content?: string }[] };
-    return String(data.results?.[0]?.raw_content ?? "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim().slice(0, maxChars);
+    const data = (await resp.json()) as { results?: { url?: string; raw_content?: string }[] };
+    return (data.results ?? []).map((r) => pageText(String(r.url ?? ""), String(r.raw_content ?? ""), maxChars)).filter((p) => p.text);
   } catch (e) {
     console.warn(`[orbit] page read failed: ${e instanceof Error ? e.name : "unknown"}`);
-    return "";
+    return [];
   }
+}
+
+/** Markdown to plain text, with the links kept aside. */
+export function pageText(url: string, markdown: string, maxChars: number): PageText {
+  const links: PageText["links"] = [];
+  const text = markdown
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (_all, label: string, href: string) => {
+      try {
+        const u = new URL(href, url);
+        u.hash = "";
+        if (/^https?:$/.test(u.protocol)) links.push({ text: label.trim(), url: u.href });
+      } catch {
+        /* not a link we can follow */
+      }
+      return label;
+    })
+    .replace(/^#+\s*/gm, "").replace(/\*\*|__/g, "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+  return { url, text: text.slice(0, maxChars), links };
+}
+
+const USEFUL = /about|our-?story|product|shop|store|menu|catalog|collection|service|course|class|price|pricing|plans?\b|rates?\b|offer|feature|faq|contact|location|review|testimonial/i;
+const USELESS = /log-?in|sign-?(in|up)|register|cart|checkout|account|privacy|terms|refund|return|shipping|cookie|policy|\/(tag|author|feed|wp-)|\.(pdf|jpe?g|png|zip|xml)$/i;
+
+/** A business's own site: the page they gave plus up to three that say what they sell, for
+ *  how much and why. Only pages on the same site. */
+export async function readSite(url: string): Promise<{ text: string; pages: number }> {
+  const [home] = await readPages([url], 5_000, 13_000);
+  if (!home) return { text: "", pages: 0 };
+  const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+  const host = bare(url).split("/")[0];
+  const seen = new Set([bare(url), bare(home.url), host]);
+  const more = home.links.filter((l) => {
+    const at = bare(l.url);
+    if (at.split("/")[0] !== host || seen.has(at) || USELESS.test(at) || !USEFUL.test(`${at.slice(host.length)} ${l.text}`)) return false;
+    seen.add(at);
+    return true;
+  }).slice(0, 3);
+  const rest = await readPages(more.map((l) => l.url), 2_000, 9_000);
+  return { text: [home.text, ...rest.map((p) => `Page ${p.url}\n${p.text}`)].join("\n\n"), pages: 1 + rest.length };
 }
 
 export function toCitations(results: SearchResult[]): Citation[] {

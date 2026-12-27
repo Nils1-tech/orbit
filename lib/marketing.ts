@@ -30,7 +30,7 @@ export const EMPTY_BUSINESS: Business = {
   name: "", website: "", sells: "", customers: "", place: "", goal: GOALS[0], offer: "", budget: 0, language: "hinglish",
 };
 
-export type Step = "brand" | "research" | "health" | "trends" | "voices" | "rivals" | "ads" | "script" | "plan" | "results" | "ask";
+export type Step = "lookup" | "path" | "brand" | "research" | "health" | "trends" | "voices" | "rivals" | "ads" | "script" | "plan" | "results" | "ask";
 
 export type SocialAd = { angle: string; primary: string; headline: string; description: string; cta: string; image: string };
 export type AdPack = { social: SocialAd[]; google: { headlines: string[]; descriptions: string[] }; whatsapp: string };

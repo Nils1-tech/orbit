@@ -97,12 +97,19 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   and trend maths. `lib/pageviews.ts` (server) reads Wikimedia's free monthly reader counts: no key, generic User-Agent.
   They show interest worldwide, not sales, and the UI must say so. Google's Trends API is invitation-only, so we only link to it.
   Results: "keep from one order" gives real profit, and `history` (one check per day, max 12) shows change since last time.
+  ONE-BUTTON RESEARCH: `auto()` in `app/marketing/page.tsx` runs brand → research + trends → path from just a name or website.
+  With only a name, `lookup` lists pages that name the business and the OWNER ticks theirs: never let Orbit decide, names
+  repeat. `readSite()` (`lib/search.ts`) reads the home page plus up to 3 useful pages; empty form fields are filled from the
+  brief and marked (`filled`), and dropped again when another site is read. Research also reads competitors' own sites and
+  buyers' comments on forums (`FORUMS`), kept only word for word (`parseTalk`). About 6-7 Tavily credits per full run.
+  `lib/marketingPath.ts` holds "Your path": `findingsOf()` numbers everything learned, and every step and idea must point at
+  real findings, with no figure that isn't in them (`parsePath`), or it is dropped.
   `app/api/marketing/route.ts` does one step per request (`MARKETING_ROUTES`, whole reply, next model if the reply is
   unusable). Prompts: `lib/marketingPrompts.ts` (server). Types, parsing and checks: `lib/marketing.ts` (shared).
   Never trust the model with: Google character limits (lines over are dropped), budget sums, and claims
   (`unprovenClaims()` flags figures and promises not in the owner's own details, and a second AI pass,
   `checkPrompt()`, lists other statements they never made; both show as a warning under the copy). Pages are read by the search
-  provider (`readPage()`), never fetched by our server. About 3 web-search credits per business.
+  provider (`readPages()`), never fetched by our server.
   Pictures come from the free image service in the browser, one per ~15 s; the headline is drawn on in canvas.
   Saved in the browser only when signed in (`clearConversations()` wipes it too). It does not post or run ads.
 

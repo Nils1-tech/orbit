@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Marketing",
   description:
-    "A marketing head for small businesses. Orbit finds your weak point, studies your market, trends, customers and competitors, writes your ads, reels and monthly plan, and tells you what your results mean. Free, no sign-in needed.",
+    "A marketing head for small businesses. Give Orbit your business name or website: it researches your market, trends, competitors and what buyers say, shows you what to do first and why, then writes your ads, reels and monthly plan. Free, no sign-in needed.",
 };
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {

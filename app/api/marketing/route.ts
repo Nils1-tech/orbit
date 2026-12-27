@@ -1,6 +1,6 @@
 import { MARKETING_PATIENCE, MARKETING_ROUTES, type Route } from "@/lib/models";
 import { anyProviderConfigured, openChatStream, type ChatMsg } from "@/lib/gateway";
-import { groundingBlock, nothingFoundNote, publicUrl, readPage, searchConfigured, toCitations, webSearch, type SearchResult } from "@/lib/search";
+import { groundingBlock, nothingFoundNote, publicUrl, readPages, readSite, searchConfigured, toCitations, webSearch, type SearchResult } from "@/lib/search";
 import { isDrafting, searchPlan } from "@/lib/freshness";
 import { callerTimeZone, clientIp, makeThrottle } from "@/lib/request";
 import { resolveCaller } from "@/lib/account";
@@ -9,15 +9,16 @@ import { METERED } from "@/lib/plans";
 import { mostlyIn, replyNotes, strayScript } from "@/lib/language";
 import {
   GOALS, LANGUAGES, REEL_LENGTHS, REEL_STYLES, adsCopy, claimsIn, factsOf, googleReady, parseAds, parseBrief, parseClaims,
-  parsePlan, parseScript, planCopy, scriptCopy, scriptFits,
+  parsePlan, parseScript, planCopy, readJson, str, scriptCopy, scriptFits,
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
 import { answered, answersText, findLeak, hidePrivate, parseHealth, parseTopics, parseTrends, parseVoices, topicText, type Answers, type Trends } from "@/lib/marketingLearn";
+import { findingsText, names, parsePath, parseTalk, readFindings } from "@/lib/marketingPath";
 import { topicTrends } from "@/lib/pageviews";
 import { compare, finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
 import {
   adsPrompt, askSystem, brandPrompt, checkPrompt, healthPrompt, moneyNote, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
-  topicsPrompt, trendsPrompt, voicesPrompt,
+  pathPrompt, searchPrompt, talkPrompt, topicsPrompt, trendsPrompt, voicesPrompt,
 } from "@/lib/marketingPrompts";
 
 /* Orbit Marketing: one small job per request (read the brand, study the market, trends,
@@ -29,7 +30,13 @@ export const maxDuration = 60;
 
 const tooMany = makeThrottle(15, 60_000);
 // Reading a page and researching a market spend the small monthly web-search allowance.
-const tooManyLookups = makeThrottle(10, 10 * 60_000);
+const tooManyLookups = makeThrottle(14, 10 * 60_000);
+const LOOKS: Step[] = ["lookup", "brand", "research", "trends"];
+
+// Where buyers talk to each other, rather than being talked to.
+const FORUMS = ["reddit.com", "quora.com", "mouthshut.com", "trustpilot.com", "tripadvisor.in", "tripadvisor.com", "play.google.com"];
+// Lists and social networks: useful to read, but not a competitor's own site.
+const NOT_A_SHOP = /(^|\.)(justdial|indiamart|tripadvisor|zomato|swiggy|sulekha|magicpin|facebook|instagram|youtube|linkedin|reddit|quora|wikipedia|medium|pinterest|amazon|flipkart|yelp|twitter|x|threads|blogspot|wordpress|slideshare|scribd|glassdoor|naukri|collegedunia|shiksha)\.[a-z.]+$/i;
 
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const fail = (status: number, error: string) => reply(status, { error });
@@ -99,11 +106,13 @@ export async function POST(req: Request) {
   const b = readBusiness(body.business);
   const brief = text(body.brief, 3_000);
   const research = text(body.research, 3_500);
-  const learned = text(body.learned, 4_500);
+  const learned = text(body.learned, 5_500);
   if (!b.name) return fail(400, "Add your business name first.");
-  if (step === "brand" ? !b.sells && !b.website : !brief) return fail(400, "Tell Orbit what you sell, or add your website.");
+  // Pages the owner confirmed are about them.
+  const urls = (Array.isArray(body.urls) ? body.urls : []).map((u) => publicUrl(text(u, 600))).filter((u): u is string => !!u).slice(0, 4);
+  if (step !== "lookup" && (step === "brand" ? !b.sells && !b.website && !urls.length : !brief)) return fail(400, "Tell Orbit what you sell, or add your website.");
   if (!anyProviderConfigured()) return fail(503, "Orbit isn't connected to an AI model on this server yet, so it can't write this.");
-  if ((step === "brand" || step === "research" || step === "trends") && tooManyLookups(ip)) {
+  if (LOOKS.includes(step) && tooManyLookups(ip)) {
     return fail(429, "You've read a lot of brands just now. Please try again in about 10 minutes.");
   }
   if (METERED) {
@@ -114,13 +123,29 @@ export async function POST(req: Request) {
 
   const busy = () => fail(502, "Orbit couldn't finish this just now. Please try again in a moment.");
 
+  if (step === "lookup") {
+    if (!searchConfigured()) return fail(503, "Web search isn't connected on this server. Write a line about what you sell, and Orbit will work from that.");
+    const found = usable(await webSearch(`${b.name} ${b.place}`.trim(), { maxResults: 8 }), null).filter((r) => names(r, b.name));
+    return reply(200, { found: found.slice(0, 6).map((r) => ({ title: r.title, url: r.url, snippet: r.snippet.replace(/\s+/g, " ").slice(0, 180) })) });
+  }
+
   if (step === "brand") {
     const url = b.website ? publicUrl(b.website) : null;
-    const page = url ? await readPage(url) : "";
+    const site = url ? await readSite(url) : { text: "", pages: 0 };
+    const others = urls.length ? await readPages(urls, 3_000) : [];
+    const page = [site.text, ...others.map((p) => `Page ${p.url}\n${p.text}`)].filter(Boolean).join("\n\n");
     // Without the page or a description there is nothing true to write a brief from.
     if (!page && !b.sells) return fail(422, "Orbit couldn't open that link. Write a line about what you sell, and it will work from that.");
-    const made = await complete(brandPrompt(b, page), (raw) => parseBrief(raw, b), deadline);
-    return made ? reply(200, { brief: made, page: page ? "read" : b.website ? "failed" : "none" }) : busy();
+    const said = `${page}\n${factsOf(b, "")}\n${b.budget}`;
+    const made = await complete(
+      brandPrompt(b, page),
+      (raw, lastTry) => {
+        const v = parseBrief(raw, b);
+        return v && (lastTry || !madeUpFigures(v, said).length) ? v : null;
+      },
+      deadline,
+    );
+    return made ? reply(200, { brief: made, page: page ? "read" : b.website || urls.length ? "failed" : "none", pages: site.pages + others.length }) : busy();
   }
 
   const category = brief.match(/^\s*category\s*:\s*(.+)$/im)?.[1].replace(/not known yet\.?/i, "").trim().slice(0, 80) || b.sells.slice(0, 80);
@@ -134,20 +159,32 @@ export async function POST(req: Request) {
   if (step === "research") {
     if (!searchConfigured()) return fail(503, "Web search isn't connected on this server, so Orbit can't research your market.");
     const place = b.place || country;
-    const found = await Promise.all([
-      webSearch(`best ${category} brands and shops in ${place}`, { maxResults: 5 }),
-      webSearch(`what customers want when choosing ${category} in ${place} ${year}`, { maxResults: 4 }),
+    const [sellers, buyers] = await Promise.all([
+      webSearch(`best ${category} brands and shops in ${place}`, { maxResults: 6 }),
+      webSearch(`${category} customer experience complaints worth it ${country}`, { maxResults: 8, sites: FORUMS }),
     ]);
-    const results = usable(found.flat(), own);
+    // Read competitors' own sites in full: what they really offer, at what price.
+    const shops = usable(sellers, own).filter((r) => {
+      const u = new URL(r.url);
+      return !NOT_A_SHOP.test(u.hostname) && u.pathname.split("/").filter(Boolean).length <= 2 && !/\b(best|top|list|guide|\d+)\b/i.test(`${r.title} ${u.pathname.replace(/[-_/]/g, " ")}`);
+    }).slice(0, 3);
+    const [read, talk, general] = await Promise.all([
+      readPages(shops.map((r) => r.url), 1_800, 9_000),
+      buyers.length ? complete(talkPrompt(b, brief, numbered(buyers)), (raw) => parseTalk(raw, buyers), Math.min(deadline, Date.now() + 22_000)) : [],
+      buyers.length < 3 ? webSearch(`what customers want when choosing ${category} in ${place} ${year}`, { maxResults: 4 }) : [],
+    ]);
+    const results = usable([...sellers, ...buyers.slice(0, 4), ...general], own)
+      .map((r) => ({ ...r, snippet: read.find((p) => p.url.replace(/\/$/, "") === r.url.replace(/\/$/, ""))?.text ?? r.snippet }));
     if (!results.length) {
       return fail(502, "Orbit searched but found nothing useful about your market. Try again, or make Category in the brief simpler. You can also skip this step.");
     }
+    const seen = `${numbered(results)}\n${factsOf(b, brief)}`;
     const made = await complete(
       researchPrompt(b, brief, numbered(results)),
-      (raw, lastTry) => (raw.trim().length > 200 && (lastTry || mostlyIn(raw, b.language)) ? finished(raw, lastTry) : null),
+      (raw, lastTry) => (raw.trim().length > 200 && (lastTry || (mostlyIn(raw, b.language) && !madeUpFigures(raw, seen, true).length)) ? finished(raw, lastTry) : null),
       deadline,
     );
-    return made ? reply(200, { research: made, sources: toCitations(results) }) : busy();
+    return made ? reply(200, { research: made, sources: toCitations(results), talk: talk ?? [], read: read.length }) : busy();
   }
 
   /** What the copy claims that the owner never said. Best effort: the page also runs its own
@@ -194,6 +231,23 @@ export async function POST(req: Request) {
       deadline,
     );
     return made ? reply(200, { plan: made, claims: await claims(planCopy(made)) }) : busy();
+  }
+
+  if (step === "path") {
+    const findings = readFindings(body.findings);
+    if (findings.length < 2) return fail(400, "Orbit needs something to go on first. Run the market research, trends or health check.");
+    const found = findingsText(findings);
+    const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: callerTimeZone(req) });
+    const material = [found, today, factsOf(b, brief), b.budget].join("\n");
+    const made = await complete(
+      pathPrompt(b, brief, found, today, text(body.done, 800)),
+      (raw, lastTry) => {
+        const p = parsePath(raw, findings, material);
+        return p && (lastTry || (p.steps.length >= 3 && p.ideas.length >= 5 && [p.opening, ...p.steps.map((s) => `${s.how}\n${s.why}`), p.ideas.map((x) => x.text).join("\n")].every((x) => mostlyIn(x, b.language)))) ? p : null;
+      },
+      deadline,
+    );
+    return made ? reply(200, { path: made }) : busy();
   }
 
   if (step === "health") {
@@ -295,10 +349,18 @@ export async function POST(req: Request) {
     if (question?.role !== "user") return fail(400, "Type a question first.");
     // Search only when the answer changes over time, and within the same small allowance.
     const timeZone = callerTimeZone(req);
-    const look = searchConfigured() ? searchPlan(turns, { always: false, timeZone }) : null;
-    const found = look && !tooManyLookups(ip) ? await webSearch(look.query, { maxResults: 4, site: look.site }) : [];
+    const drafting = isDrafting(question.content);
+    let look = searchConfigured() ? searchPlan(turns, { always: false, timeZone }) : null;
+    let chosen = false;
+    if (!look && !drafting && searchConfigured() && question.content.length >= 15) {
+      // The words alone don't say it needs the web, so ask: a marketing question often does.
+      const picked = await complete(searchPrompt(b, brief, question.content), (raw) => { const j = readJson(raw); return j && { words: str(j.search, 120) }; }, Date.now() + 9_000);
+      if (picked?.words) { look = { query: picked.words }; chosen = true; }
+    }
+    const found = look && !tooManyLookups(ip) ? await webSearch(look.query, { maxResults: 5, site: look.site }) : [];
+    if (chosen && !found.length) look = null; // Orbit's own idea, so nothing to apologise for
     const notes = moneyNote(question.content) + (look ? (found.length ? groundingBlock(look.query, found) : nothingFoundNote(look.site)) : "") +
-      replyNotes(question.content, { timeZone, searched: !!look, drafting: isDrafting(question.content) });
+      replyNotes(question.content, { timeZone, searched: !!look, drafting });
     const made = await complete(
       { system: askSystem(b, brief, research, learned, text(body.made, 3_000), notes), user: question.content, before: turns.slice(0, -1) },
       finished,
