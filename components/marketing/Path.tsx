@@ -63,12 +63,12 @@ export function TalkView({ talk }: { talk: Said[] }) {
   return (
     <div className="mt-5 border-t border-line pt-4">
       <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-ink">What buyers say online</h3><CopyButton text={talkText(talk)} /></div>
-      <p className="mt-1 text-xs text-ink-faint">Copied from public forums and review sites. These are about other sellers, not you, so use them to see what buyers want and fear.</p>
+      <p className="mt-1 text-xs text-ink-faint">Copied from public forums and review sites. Most are about other sellers, so use them to see what buyers want and fear.</p>
       <ul className="mt-3 grid gap-4 text-sm md:grid-cols-2">
         {talk.map((s) => (
           <li key={s.quote}>
             <p className="break-words text-ink">“{s.quote}”</p>
-            <p className="mt-0.5 flex gap-2 text-xs"><span className="shrink-0 text-ink-faint">{s.about}</span><a href={s.url} target="_blank" rel="noopener noreferrer" className="truncate text-sky-700 hover:underline">{s.title}</a></p>
+            <p className="mt-0.5 flex gap-2 text-xs"><span className="shrink-0 text-ink-faint">{s.about}</span>{s.you && <span className="shrink-0 font-medium text-clay-600">Has your name: is it you?</span>}<a href={s.url} target="_blank" rel="noopener noreferrer" className="truncate text-sky-700 hover:underline">{s.title}</a></p>
           </li>
         ))}
       </ul>

@@ -11,16 +11,22 @@ import type { Citation } from "./types";
 /* ---------- What buyers say online ---------- */
 
 /** Something a buyer wrote in public about sellers like this one, word for word. */
-export type Said = { quote: string; about: (typeof ABOUT)[number]; url: string; title: string };
+export type Said = {
+  quote: string; about: (typeof ABOUT)[number]; url: string; title: string;
+  /** The page carries this business's name. Names repeat, so it only MAY be about them. */
+  you?: boolean;
+};
 
-export function parseTalk(text: string, results: { title: string; url: string; snippet: string }[]): Said[] | null {
+export function parseTalk(text: string, results: { title: string; url: string; snippet: string }[], name = ""): Said[] | null {
   const j = readJson(text);
   if (!j || !Array.isArray(j.said)) return null;
   return list(j.said).map(obj).flatMap((s): Said[] => {
     const from = results[Number(s.source) - 1];
-    const quote = from ? quoter(from.snippet)(s.quote, 260) : "";
-    if (quote.split(/\s+/).length < 4) return [];
-    return [{ quote, about: ABOUT.find((t) => flat(t) === flat(str(s.about))) ?? "Wants", url: from.url, title: from.title }];
+    const whole = from ? quoter(from.snippet)(s.quote, 260) : "";
+    if (whole.split(/\s+/).length < 4) return [];
+    const quote = whole.length > 250 ? `${whole.replace(/\s+\S*$/, "")}…` : whole;
+    const you = !!name && names({ title: from.title, url: from.url, snippet: "" }, name);
+    return [{ quote, ...(you && { you }), about: ABOUT.find((t) => flat(t) === flat(str(s.about))) ?? "Wants", url: from.url, title: from.title }];
   }).filter((s, i, all) => all.findIndex((x) => flat(x.quote) === flat(s.quote)) === i).slice(0, 8);
 }
 
@@ -62,6 +68,12 @@ export const KINDS = {
 export type Kind = keyof typeof KINDS;
 export type Finding = { kind: Kind; text: string; url?: string; title?: string };
 
+/** The market study without the owner's own business in the table of competitors. */
+export const withoutSelf = (markdown: string, name: string) => markdown.split("\n").filter((l) => {
+  const first = squash(l.match(/^\s*\|([^|]*)\|/)?.[1] ?? "");
+  return !(first && squash(name).length >= 3 && first.includes(squash(name)));
+}).join("\n");
+
 /** The lines of the market study that cite a source, each with the first one it cites. */
 export function citedLines(markdown: string, sources: Citation[]): Finding[] {
   const REF = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
@@ -89,7 +101,7 @@ export function findingsOf(w: Known): Finding[] {
     ...(w.health ? own("check", [`${LEAKS[w.health.leak].label}. ${LEAKS[w.health.leak].means}`], 1) : []),
     ...(w.rivals ? own("rivals", w.rivals.ads.map((a) => `${a.who || "A competitor"}${a.days === null ? "" : `, running ${a.days} days`}: "${a.hook}"`), 4) : []),
     ...citedLines(w.research ?? "", w.sources ?? []).slice(0, 7),
-    ...(w.talk ?? []).slice(0, 6).map((s): Finding => ({ kind: "buyers", text: `${s.about}: "${s.quote}"`, url: s.url, title: s.title })),
+    ...(w.talk ?? []).slice(0, 6).map((s): Finding => ({ kind: "buyers", text: `${s.you ? "On a page with your name, so check if it is you" : "About another seller"}. ${s.about}: "${s.quote}"`, url: s.url, title: s.title })),
     ...(w.trends?.topics ?? []).map((t): Finding => ({ kind: "trend", text: `${t.title}: ${topicLines(t)}`, url: t.url, title: `${t.title} on Wikipedia` })),
     ...(w.trends?.rising ?? []).map((r): Finding => ({ kind: "change", text: r.text, url: w.trends!.sources[r.source - 1]?.url, title: w.trends!.sources[r.source - 1]?.title })),
   ]);
@@ -133,6 +145,19 @@ export function parsePath(text: string, findings: Finding[], material: string): 
   return opening && base.length && steps.length >= 2 ? { opening, proof: base, steps, ideas, findings } : null;
 }
 
+/* ---------- A second look ---------- */
+
+/** The sentences that say what the findings show, with the findings each one leans on. */
+export const claimsOf = (p: Path) => [{ text: p.opening, proof: p.proof }, ...p.steps.map((s) => ({ text: s.why, proof: s.proof }))];
+
+/** Sentences that said more than their findings are replaced by the corrected ones. */
+export function corrected(p: Path, reply: string, material: string): Path | null {
+  const j = readJson(reply);
+  if (!j || !Array.isArray(j.fix)) return null;
+  const fixes = new Map(list(j.fix).map(obj).map((f) => [Number(f.id), str(f.text, 500)] as const).filter(([, t]) => t.length > 15 && !madeUpFigures(t, material, true).length));
+  return { ...p, opening: fixes.get(1) ?? p.opening, steps: p.steps.map((s, i) => ({ ...s, why: fixes.get(i + 2) ?? s.why })) };
+}
+
 export const nextStep = (p: Path) => p.steps.find((s) => !s.done);
 
 export function pathText(p: Path): string {
@@ -145,4 +170,4 @@ export function pathText(p: Path): string {
   ].filter(Boolean).join("\n\n");
 }
 
-export const talkText = (talk: Said[]) => talk.map((s) => `- ${s.about}: "${s.quote}" (${s.url})`).join("\n");
+export const talkText = (talk: Said[]) => talk.map((s) => `- ${s.about}${s.you ? ", on a page with your name" : ""}: "${s.quote}" (${s.url})`).join("\n");

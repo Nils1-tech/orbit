@@ -101,9 +101,11 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   With only a name, `lookup` lists pages that name the business and the OWNER ticks theirs: never let Orbit decide, names
   repeat. `readSite()` (`lib/search.ts`) reads the home page plus up to 3 useful pages; empty form fields are filled from the
   brief and marked (`filled`), and dropped again when another site is read. Research also reads competitors' own sites and
-  buyers' comments on forums (`FORUMS`), kept only word for word (`parseTalk`). About 6-7 Tavily credits per full run.
+  buyers' comments on forums (`FORUMS`), kept only word for word (`parseTalk`). About 7-8 Tavily credits per full run.
   `lib/marketingPath.ts` holds "Your path": `findingsOf()` numbers everything learned, and every step and idea must point at
   real findings, with no figure that isn't in them (`parsePath`), or it is dropped.
+  A second pass (`checkPathPrompt`) corrects reasons that say more than their findings. Praise for another seller must never
+  read as praise for the owner, so buyer findings are labelled with whom they are about.
   `app/api/marketing/route.ts` does one step per request (`MARKETING_ROUTES`, whole reply, next model if the reply is
   unusable). Prompts: `lib/marketingPrompts.ts` (server). Types, parsing and checks: `lib/marketing.ts` (shared).
   Never trust the model with: Google character limits (lines over are dropped), budget sums, and claims

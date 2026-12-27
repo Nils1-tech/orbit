@@ -139,7 +139,9 @@ export function readTopic(title: string, url: string, months: MonthViews[], all:
   // Falls are left out on purpose: articles on everyday topics are losing readers across the
   // board, so a fall says something about Wikipedia, not about demand.
   const grew = Math.round((mean(share.slice(-3)) / mean(share.slice(-15, -12)) - 1) * 100);
-  const change = grew >= 10 ? grew : 0;
+  // Festivals move between months and news makes spikes; neither is growth.
+  const jumpy = Math.max(...share.slice(-15)) / mean(share.slice(-12)) > 2.5;
+  const change = grew >= 10 && !jumpy ? grew : 0;
   return { title, url, index, peaks, change, views };
 }
 

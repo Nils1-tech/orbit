@@ -13,12 +13,12 @@ import {
   type AdPack, type Business, type Step,
 } from "@/lib/marketing";
 import { answered, answersText, findLeak, hidePrivate, parseHealth, parseTopics, parseTrends, parseVoices, topicText, type Answers, type Trends } from "@/lib/marketingLearn";
-import { findingsText, names, parsePath, parseTalk, readFindings, sellsInIndia } from "@/lib/marketingPath";
+import { citedLines, claimsOf, corrected, findingsText, names, parsePath, parseTalk, readFindings, sellsInIndia, withoutSelf } from "@/lib/marketingPath";
 import { topicTrends } from "@/lib/pageviews";
 import { compare, finished, judge, madeUpFigures, parseReview, parseRivals, readRows, resultsTable, type Turn } from "@/lib/marketingHead";
 import {
   adsPrompt, askSystem, brandPrompt, checkPrompt, healthPrompt, moneyNote, planPrompt, researchPrompt, resultsPrompt, rivalsPrompt, scriptPrompt,
-  pathPrompt, searchPrompt, talkPrompt, topicsPrompt, trendsPrompt, voicesPrompt,
+  checkPathPrompt, pathPrompt, searchPrompt, talkPrompt, topicsPrompt, trendsPrompt, voicesPrompt,
 } from "@/lib/marketingPrompts";
 
 /* Orbit Marketing: one small job per request (read the brand, study the market, trends,
@@ -175,7 +175,7 @@ export async function POST(req: Request) {
       // A search result shows a few lines of a discussion; the first three are read further.
       readPages(buyers.slice(0, 3).map((r) => r.url), 3_500, 9_000).then((full) => {
         const threads = buyers.map((r) => ({ ...r, snippet: [r.snippet, full.find((p) => same(p.url, r.url))?.text].filter(Boolean).join("\n") }));
-        return buyers.length ? complete(talkPrompt(b, brief, numbered(threads)), (raw) => parseTalk(raw, threads), Math.min(deadline, Date.now() + 18_000)) : [];
+        return buyers.length ? complete(talkPrompt(b, brief, numbered(threads)), (raw) => parseTalk(raw, threads, b.name), Math.min(deadline, Date.now() + 18_000)) : [];
       }),
       buyers.length < 3 ? webSearch(`what customers want when choosing ${category} in ${place} ${year}`, { maxResults: 4 }) : [],
     ]);
@@ -187,7 +187,11 @@ export async function POST(req: Request) {
     const seen = `${numbered(results)}\n${factsOf(b, brief)}`;
     const made = await complete(
       researchPrompt(b, brief, numbered(results)),
-      (raw, lastTry) => (raw.trim().length > 200 && (lastTry || (mostlyIn(raw, b.language) && !madeUpFigures(raw, seen, true).length)) ? finished(raw, lastTry) : null),
+      (raw, lastTry) => {
+        const v = raw.trim().length > 200 ? finished(raw, lastTry) : null;
+        // A study that doesn't say where its facts are from can't be built on.
+        return v && (lastTry || (mostlyIn(v, b.language) && !madeUpFigures(v, seen, true).length && citedLines(v, toCitations(results)).length >= 3)) ? withoutSelf(v, b.name) : null;
+      },
       deadline,
     );
     return made ? reply(200, { research: made, sources: toCitations(results), talk: talk ?? [], read: read.length }) : busy();
@@ -253,7 +257,18 @@ export async function POST(req: Request) {
       },
       deadline,
     );
-    return made ? reply(200, { path: made }) : busy();
+    if (!made) return busy();
+    // Best effort: without the second look, the evidence still stands next to every step.
+    const until = Math.min(deadline, Date.now() + 15_000);
+    const checked = until - Date.now() < 5_000 ? null : await complete(
+      checkPathPrompt(b, claimsOf(made), found),
+      (raw, lastTry) => {
+        const p = corrected(made, raw, material);
+        return p && (lastTry || mostlyIn(claimsOf(p).map((c) => c.text).join("\n"), b.language)) ? p : null;
+      },
+      until,
+    );
+    return reply(200, { path: checked ?? made });
   }
 
   if (step === "health") {
