@@ -74,10 +74,12 @@ export const withoutSelf = (markdown: string, name: string) => markdown.split("\
   return !(first && squash(name).length >= 3 && first.includes(squash(name)));
 }).join("\n");
 
-/** The lines of the market study that cite a source, each with the first one it cites. */
+/** The lines of the market study that cite a source, each with the first one it cites. Only the
+ *  first two parts: the gap and the ad angles after them are Orbit's own advice, not evidence. */
 export function citedLines(markdown: string, sources: Citation[]): Finding[] {
   const REF = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
-  return markdown.split("\n").flatMap((line): Finding[] => {
+  const facts = markdown.split(/^(?=\s*###? )/m).filter((part) => part.trim()).slice(0, 2).join("");
+  return facts.split("\n").flatMap((line): Finding[] => {
     const from = [...line.matchAll(REF)].flatMap((m) => m[1].split(",")).map((n) => sources[Number(n) - 1]).find(Boolean);
     if (!from || /^\s*#/.test(line)) return [];
     const text = line.replace(REF, "").replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/\*\*|__|`/g, "")
