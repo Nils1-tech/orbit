@@ -11,6 +11,8 @@ export type FeedItem = {
   publishedAt: number; // epoch ms
   image?: string;
   summary?: string;
+  /** From one of the AI news desks, not the wider Google News search. */
+  desk: boolean;
 };
 
 type Source = { name: string; url: string };
@@ -80,10 +82,11 @@ function findImage(item: Record<string, unknown>): string | undefined {
     if (url && attr(e, "@_type").startsWith("image")) return url;
     if (url && /\.(jpg|jpeg|png|webp|gif)/i.test(url)) return url;
   }
-  // first <img> in content:encoded or description
-  const html = text(item["content:encoded"]) || text(item["description"]) || text(item["summary"]);
-  const m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (m) return m[1];
+  // first <img> in the story's text, wherever the feed puts it
+  for (const key of ["content:encoded", "content", "description", "summary"]) {
+    const src = text(item[key]).match(/<img[^>]+src=["'](https:[^"']+)["']/i)?.[1];
+    if (src) return src.replace(/&(?:amp|#0?38);/g, "&");
+  }
   return undefined;
 }
 
@@ -137,6 +140,7 @@ async function fetchSource(src: Source): Promise<FeedItem[]> {
         source: site || src.name,
         publishedAt: isNaN(publishedAt) ? Date.now() : publishedAt,
         image: findImage(it),
+        desk: src.name !== "Google News",
         summary: summary || undefined,
       });
     }
@@ -146,14 +150,17 @@ async function fetchSource(src: Source): Promise<FeedItem[]> {
   }
 }
 
+const SHARE_TIP = /\b(stocks?|shares|etfs?|invest(ing|ors?)?|dividends?)\b/i;
+
 export async function getAINews(limit = 24): Promise<{ items: FeedItem[]; ok: boolean }> {
   const results = await Promise.allSettled(SOURCES.map(fetchSource));
-  // Google News is far busier than the AI news desks, so it fills at most a third of the list.
+  // Google News is far busier than the AI news desks, so it fills at most a third of the list,
+  // and its many share tips are left out.
   const all: FeedItem[] = [];
   results.forEach((r, i) => {
     if (r.status !== "fulfilled") return;
     const newest = r.value.sort((a, b) => b.publishedAt - a.publishedAt);
-    all.push(...(SOURCES[i].name === "Google News" ? newest.slice(0, Math.floor(limit / 3)) : newest));
+    all.push(...(SOURCES[i].name === "Google News" ? newest.filter((n) => !SHARE_TIP.test(n.title)).slice(0, Math.floor(limit / 3)) : newest));
   });
 
   // dedupe by normalized title
@@ -167,8 +174,8 @@ export async function getAINews(limit = 24): Promise<{ items: FeedItem[]; ok: bo
 
   deduped.sort((a, b) => b.publishedAt - a.publishedAt);
   const items = deduped.slice(0, limit);
-  // The first story is shown large, so it's the newest one that comes with a picture.
-  const lead = items.findIndex((i) => i.image);
+  // The first story is shown large, so it comes from a news desk, with a picture if any has one.
+  const lead = [items.findIndex((i) => i.desk && i.image), items.findIndex((i) => i.desk)].find((i) => i >= 0) ?? 0;
   if (lead > 0) items.unshift(...items.splice(lead, 1));
   return { items, ok: deduped.length > 0 };
 }

@@ -392,6 +392,8 @@ export default function Workspace() {
     const start = asked?.mode ?? wanted;
     if (start) setMode(start);
     if (asked) send(asked.text, { mode: start });
+    // Typed before this page's code arrived.
+    else if (taRef.current?.value) setInput(taRef.current.value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

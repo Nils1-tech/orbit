@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { getMode } from "@/lib/modes";
@@ -14,7 +14,7 @@ const TRY: { mode: ModeId; text: string }[] = (["study", "research", "code"] as 
 
 export default function HeroSection() {
   const router = useRouter();
-  const [question, setQuestion] = useState("");
+  const field = useRef<HTMLInputElement>(null);
 
   function ask(text: string, mode?: ModeId) {
     if (text.trim()) handOver({ text: text.trim(), mode });
@@ -31,8 +31,10 @@ export default function HeroSection() {
             Ask a question, research today&apos;s web, write code, make pictures, or plan the marketing for your business.
           </p>
 
-          <form action="/chat" onSubmit={(e) => { e.preventDefault(); ask(question); }} className="mt-8 flex items-center gap-2 rounded-2xl bg-white p-2 focus-within:ring-4 focus-within:ring-sun-500/40">
-            <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={2000} aria-label="Your question" placeholder="Ask Orbit anything"
+          {/* A fast typist can be here before the page's code is. The field keeps its own text, and method="dialog"
+              makes an early Ask do nothing instead of opening an empty chat. */}
+          <form method="dialog" onSubmit={(e) => { e.preventDefault(); ask(field.current?.value ?? ""); }} className="mt-8 flex items-center gap-2 rounded-2xl bg-white p-2 focus-within:ring-4 focus-within:ring-sun-500/40">
+            <input ref={field} maxLength={2000} aria-label="Your question" placeholder="Ask Orbit anything"
               className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:outline-none" />
             <button type="submit" className="btn-primary px-6 py-3 text-base">Ask</button>
           </form>

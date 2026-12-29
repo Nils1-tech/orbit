@@ -13,7 +13,8 @@ import { getAINews } from "@/lib/newsfeed";
 export const revalidate = 1800;
 
 export default async function Landing() {
-  const headlines = (await getAINews(24)).items.slice(0, 4);
+  const { items } = await getAINews(24);
+  const headlines = [...items.filter((i) => i.desk), ...items.filter((i) => !i.desk)].slice(0, 4);
   const posts = getAllPosts().slice(0, headlines.length ? 2 : 3);
   return (
     <>

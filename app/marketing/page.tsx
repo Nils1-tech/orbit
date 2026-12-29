@@ -164,6 +164,13 @@ export default function MarketingStudio() {
 
   // Same rule as chat: kept on this device only when signed in, wiped when signed out, and
   // left alone when we couldn't tell.
+  const form = useRef<HTMLFormElement>(null);
+  // Typed before this page's code arrived. Not counted as a start, so saved work still opens over it.
+  useEffect(() => {
+    if (!form.current) return;
+    const early = Object.fromEntries([...new FormData(form.current)].filter(([, v]) => v)) as Partial<Business>;
+    setWork((w) => ({ ...w, business: { ...w.business, ...early } }));
+  }, []);
   useEffect(() => {
     checkSignedIn().then((yes) => {
       setSignedIn(yes);
@@ -369,12 +376,12 @@ export default function MarketingStudio() {
 
         <Stage n={1} title="Your business">
           <div className="grid items-start gap-5 lg:grid-cols-[1fr_21rem]">
-          <form className="card grid gap-5 rounded-3xl p-5 sm:grid-cols-2 sm:p-7" onSubmit={(e) => { e.preventDefault(); if (b.name.trim()) auto(); }}>
-            <Field label="Business name"><input className="field" required maxLength={80} value={b.name} onChange={(e) => edit({ name: e.target.value })} /></Field>
-            <Field label="Website" hint="Orbit reads it and fills in the rest. No website? Leave it empty and Orbit will look for you online."><input className="field" inputMode="url" maxLength={300} placeholder="yourshop.in" value={b.website} onChange={(e) => edit({ website: e.target.value })} /></Field>
-            <Field label="City or area" hint={from("place")}><input className="field" maxLength={120} placeholder="Pune, or all India" value={b.place} onChange={(e) => edit({ place: e.target.value })} /></Field>
+          <form ref={form} method="dialog" className="card grid gap-5 rounded-3xl p-5 sm:grid-cols-2 sm:p-7" onSubmit={(e) => { e.preventDefault(); if (b.name.trim()) auto(); }}>
+            <Field label="Business name"><input name="name" className="field" required maxLength={80} value={b.name} onChange={(e) => edit({ name: e.target.value })} /></Field>
+            <Field label="Website" hint="Orbit reads it and fills in the rest. No website? Leave it empty and Orbit will look for you online."><input name="website" className="field" inputMode="url" maxLength={300} placeholder="yourshop.in" value={b.website} onChange={(e) => edit({ website: e.target.value })} /></Field>
+            <Field label="City or area" hint={from("place")}><input name="place" className="field" maxLength={120} placeholder="Pune, or all India" value={b.place} onChange={(e) => edit({ place: e.target.value })} /></Field>
             <Field label="Write my ads in">
-              <select className="field" value={b.language} onChange={(e) => edit({ language: e.target.value as Business["language"] })}>{LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
+              <select name="language" className="field" value={b.language} onChange={(e) => edit({ language: e.target.value as Business["language"] })}>{LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
             </Field>
             <div className="sm:col-span-2">
               <button type="button" aria-expanded={more} className="flex items-center gap-1.5 text-left text-sm font-medium text-beam-600 hover:underline" onClick={() => setMore(!more)}>

@@ -61,6 +61,9 @@ export default function ImageStudio() {
   const [error, setError] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
+  // Typed before this page's code arrived.
+  useEffect(() => { if (taRef.current?.value) setPrompt(taRef.current.value); }, []);
+
   // Restore recent images (this device only).
   useEffect(() => {
     try {
