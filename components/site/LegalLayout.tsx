@@ -15,10 +15,10 @@ export default function LegalLayout({
   return (
     <div className="min-h-screen bg-paper">
       <Nav />
-      <main className="mx-auto max-w-3xl px-4 pb-20 pt-28 sm:px-6">
-        <h1 className="font-serif text-3xl text-ink">{title}</h1>
+      <main className="mx-auto max-w-3xl px-4 pb-24 pt-28 lg:pt-36 sm:px-6">
+        <h1 className="display text-4xl text-ink sm:text-5xl">{title}</h1>
         <p className="mt-2 text-sm text-ink-faint">Last updated: {updated}</p>
-        <div className="mt-8 space-y-4 text-sm leading-relaxed text-ink-soft [&_a:hover]:underline [&_a]:text-clay-600 [&_h2]:mt-8 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-ink [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
+        <div className="mt-8 space-y-4 text-base leading-relaxed text-ink-soft [&_a:hover]:underline [&_a]:text-beam-600 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
           {children}
         </div>
       </main>

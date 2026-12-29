@@ -23,7 +23,7 @@ export function HealthForm({ answers, onChange }: { answers: Answers; onChange: 
           <legend className="font-medium text-ink">{n + 1}. {q.ask}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {q.options.map((o, i) => (
-              <label key={o} className={`cursor-pointer rounded-full border px-3.5 py-1.5 transition-colors focus-within:ring-2 focus-within:ring-clay-300 ${answers[q.id] === i ? "border-clay-500 bg-clay-50 font-medium text-clay-700" : "border-line text-ink-soft hover:text-ink"}`}>
+              <label key={o} className={`cursor-pointer rounded-full border px-3.5 py-1.5 transition-colors focus-within:ring-2 focus-within:ring-beam-300 ${answers[q.id] === i ? "border-beam-500 bg-beam-50 font-medium text-beam-700" : "border-line text-ink-soft hover:text-ink"}`}>
                 <input type="radio" name={`check-${q.id}`} className="sr-only" checked={answers[q.id] === i} onChange={() => onChange({ ...answers, [q.id]: i })} />
                 {o}
               </label>
@@ -48,7 +48,7 @@ export function HealthView({ health, facts, found, onOpen }: { health: Health; f
   return (
     <div className="space-y-5">
       <Box title="Where you're losing customers" action={<CopyButton text={healthText(health)} />}>
-        <p className="font-serif text-2xl text-ink">{LEAKS[health.leak].label}</p>
+        <p className="display text-2xl text-ink">{LEAKS[health.leak].label}</p>
         <p className="mt-2">{LEAKS[health.leak].means}</p>
         <p className="mt-2">{health.why}</p>
       </Box>

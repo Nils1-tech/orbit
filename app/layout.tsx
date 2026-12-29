@@ -1,9 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { Anek_Devanagari, Anek_Latin } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site";
 import "./globals.css";
 
-const TITLE = "Orbit — one free place to research, learn, and get work done";
+const latin = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek", display: "swap" });
+// Fetched by the browser only when a page has Hindi on it.
+const hindi = Anek_Devanagari({ subsets: ["devanagari"], axes: ["wdth"], variable: "--font-anek-hindi", display: "swap", preload: false });
+
+const TITLE = "Orbit: free AI for study, work and business";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -44,14 +49,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf6f0",
+  themeColor: "#0e1a40",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${latin.variable} ${hindi.variable}`}>
       <body>
         {children}
         <Analytics />

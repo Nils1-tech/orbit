@@ -68,7 +68,7 @@ export function RivalsView({ rivals }: { rivals: Rivals }) {
               <p className="mt-1.5 break-words text-base text-ink">“{a.hook}”</p>
               <p className="mt-1">{a.why}</p>
               {(a.offer || a.cta) && <p className="mt-1 text-xs text-ink-faint">{[a.offer && `Offer: ${a.offer}`, a.cta && `Asks for: ${a.cta}`].filter(Boolean).join(" · ")}</p>}
-              {a.risk && <p className="mt-1 text-xs text-clay-700">Don&apos;t copy without proof: {a.risk}</p>}
+              {a.risk && <p className="mt-1 text-xs text-sun-700">Don&apos;t copy without proof: {a.risk}</p>}
             </li>
           ))}
         </ul>
@@ -124,7 +124,7 @@ export function ResultsForm({ rows, keep, onChange, onKeep }: { rows: RowInput[]
 
 const TONE: Record<Verdict, string> = {
   early: "bg-paper-sunk text-ink-soft", more: "bg-sage-100 text-sage-700", keep: "bg-sky-100 text-sky-700",
-  change: "bg-clay-100 text-clay-700", loss: "bg-clay-600 text-white", stop: "bg-clay-600 text-white",
+  change: "bg-sun-100 text-sun-700", loss: "bg-stop-500 text-white", stop: "bg-stop-500 text-white",
 };
 
 export function ReviewView({ review, kept }: { review: Review; kept: boolean }) {
@@ -135,7 +135,7 @@ export function ReviewView({ review, kept }: { review: Review; kept: boolean }) 
   const numbers = (r: Omit<Review["rows"][number], "verdict">) => (
     <>
       <td>{cell(r.spend)}</td><td>{r.results}</td><td>{cell(r.perResult)}</td><td>{cell(r.perClick)}</td><td>{cell(r.back, 1)}</td>
-      {!!review.keep && <td className={(r.profit ?? 0) < 0 ? "font-medium text-clay-700" : ""}>{(r.profit ?? 0) < 0 ? `−${money(-r.profit!)}` : money(r.profit ?? 0)}</td>}
+      {!!review.keep && <td className={(r.profit ?? 0) < 0 ? "font-medium text-stop-700" : ""}>{(r.profit ?? 0) < 0 ? `−${money(-r.profit!)}` : money(r.profit ?? 0)}</td>}
     </>
   );
   return (
@@ -205,7 +205,7 @@ export function AskView({ chat, language, waiting, locked, problem, onAsk, onRet
       )}
       <div className="space-y-5" aria-live="polite">
         {chat.map((t, i) => t.role === "user"
-          ? <p key={i} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-clay-100 px-4 py-2.5 text-sm text-ink">{t.content}</p>
+          ? <p key={i} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-beam-100 px-4 py-2.5 text-sm text-ink">{t.content}</p>
           : (
             <div key={i} className="max-w-2xl">
               <ChatMarkdown text={t.content} />
@@ -218,7 +218,7 @@ export function AskView({ chat, language, waiting, locked, problem, onAsk, onRet
             </div>
           ))}
         {waiting && <p className="flex items-center gap-2 text-sm text-ink-soft"><Loader2 className="h-4 w-4 animate-spin" /> Thinking about your business…</p>}
-        {problem && <p role="alert" className="text-sm text-clay-700">{problem} {chat.at(-1)?.role === "user" && <button type="button" className="font-medium underline underline-offset-2" onClick={onRetry}>Try again</button>}</p>}
+        {problem && <p role="alert" className="text-sm text-stop-700">{problem} {chat.at(-1)?.role === "user" && <button type="button" className="font-medium underline underline-offset-2" onClick={onRetry}>Try again</button>}</p>}
         <div ref={end} />
       </div>
       <form className="mt-5 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(draft); }}>

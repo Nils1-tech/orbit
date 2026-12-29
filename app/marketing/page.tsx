@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ArrowRight, Download, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import ChatMarkdown from "@/components/ChatMarkdown";
 import { AdsView, CopyButton, PlanView, ScriptView, saveFile } from "@/components/marketing/Results";
 import { AskView, EMPTY_ROW, ResultsForm, ReviewView, RivalsForm, RivalsView, type AskTurn, type RowInput } from "@/components/marketing/Head";
 import { HealthForm, HealthView, TrendsView, VoicesForm, VoicesView } from "@/components/marketing/Learn";
-import { IsThisYou, PathView, Progress, TalkView, type FoundPage, type Task } from "@/components/marketing/Path";
+import { IsThisYou, PathView, Progress, TalkView, WhatHappens, type FoundPage, type Task } from "@/components/marketing/Path";
 import { AdSearch } from "@/components/marketing/AdSearch";
 import { looksText, wordedAds, type AdLook } from "@/lib/marketingAds";
 import { filledIn, findingsOf, pathText, talkText, typedOnly, type Path, type Said } from "@/lib/marketingPath";
@@ -351,24 +351,25 @@ export default function MarketingStudio() {
   const learned = CHECKS.filter((c) => work[c]).map((c) => LEARNED[c]);
   /** Shown under a field Orbit filled in from their own pages. */
   const from = (field: keyof Business) => (work.filled.includes(field) ? "Orbit found this on your pages. Correct it if it's wrong." : undefined);
-  const problem = (step: Step) => error?.step === step && <p role="alert" className="mt-3 text-sm text-clay-700">{error.text}</p>;
+  const problem = (step: Step) => error?.step === step && <p role="alert" className="mt-3 text-sm text-stop-700">{error.text}</p>;
   const goButton = (step: Step, label: string, off = false) => (
     <button type="button" onClick={() => run(step)} disabled={off || !!busy} className="btn-primary">
-      {busy === step ? <><Loader2 className="h-4 w-4 animate-spin" /> {WAIT[step]}</> : <>{label} <ArrowRight className="h-4 w-4" /></>}
+      {busy === step ? <><Loader2 className="h-4 w-4 animate-spin" /> {WAIT[step]}</> : label}
     </button>
   );
 
   return (
     <div className="min-h-screen bg-paper">
       <Nav />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-28 sm:px-6">
-        <h1 className="max-w-2xl font-serif text-4xl leading-tight text-ink sm:text-5xl">A marketing head for your business</h1>
-        <p className="mt-4 max-w-xl text-ink-soft">
-          Give Orbit your business name or website. It reads your pages, looks up your competitors, trends and what buyers say online, and shows you what to do first and why. Then it writes your ads, reels and monthly plan. You approve, post and spend.
+      <main className="mx-auto max-w-6xl px-4 pb-24 pt-28 sm:px-6 lg:pt-36">
+        <h1 className="display max-w-3xl text-4xl leading-[1.06] text-ink sm:text-6xl">A marketing head for your business</h1>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
+          Give Orbit your business name or website. It studies your market and shows you what to do first and why, then writes your ads, reels and monthly plan. You approve, post and spend.
         </p>
 
         <Stage n={1} title="Your business">
-          <form className="card grid gap-5 p-5 sm:grid-cols-2 sm:p-6" onSubmit={(e) => { e.preventDefault(); if (b.name.trim()) auto(); }}>
+          <div className="grid items-start gap-5 lg:grid-cols-[1fr_21rem]">
+          <form className="card grid gap-5 rounded-3xl p-5 sm:grid-cols-2 sm:p-7" onSubmit={(e) => { e.preventDefault(); if (b.name.trim()) auto(); }}>
             <Field label="Business name"><input className="field" required maxLength={80} value={b.name} onChange={(e) => edit({ name: e.target.value })} /></Field>
             <Field label="Website" hint="Orbit reads it and fills in the rest. No website? Leave it empty and Orbit will look for you online."><input className="field" inputMode="url" maxLength={300} placeholder="yourshop.in" value={b.website} onChange={(e) => edit({ website: e.target.value })} /></Field>
             <Field label="City or area" hint={from("place")}><input className="field" maxLength={120} placeholder="Pune, or all India" value={b.place} onChange={(e) => edit({ place: e.target.value })} /></Field>
@@ -376,8 +377,8 @@ export default function MarketingStudio() {
               <select className="field" value={b.language} onChange={(e) => edit({ language: e.target.value as Business["language"] })}>{LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
             </Field>
             <div className="sm:col-span-2">
-              <button type="button" aria-expanded={more} className="flex items-center gap-1.5 text-sm font-medium text-clay-600 hover:underline" onClick={() => setMore(!more)}>
-                <ChevronDown className={`h-4 w-4 transition-transform ${more ? "rotate-180" : ""}`} /> {more ? "Hide details" : "Add details: what you sell, who buys, offer, budget"}
+              <button type="button" aria-expanded={more} className="flex items-center gap-1.5 text-left text-sm font-medium text-beam-600 hover:underline" onClick={() => setMore(!more)}>
+                <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${more ? "rotate-180" : ""}`} /> {more ? "Hide details" : "Add details: what you sell, who buys, offer, budget"}
               </button>
               {!more && <p className="mt-1.5 text-xs text-ink-faint">Optional. Orbit looks these up itself where it can.</p>}
             </div>
@@ -395,7 +396,7 @@ export default function MarketingStudio() {
             <div className="sm:col-span-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button type="submit" disabled={!b.name.trim() || !!busy} className="btn-primary">
-                  {busy === "lookup" || (busy && tasks) ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy === "lookup" ? WAIT.lookup : `Researching… about ${adsOn ? 40 : 30} seconds`}</> : <>{work.brief ? "Research it all again" : "Research my business"} <ArrowRight className="h-4 w-4" /></>}
+                  {busy === "lookup" || (busy && tasks) ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy === "lookup" ? WAIT.lookup : `Researching… about ${adsOn ? 40 : 30} seconds`}</> : <>{work.brief ? "Research it all again" : "Research my business"}</>}
                 </button>
                 {!tasks && <button type="button" className="btn-ghost" disabled={!ready || !!busy} onClick={() => run("brand")}>{busy === "brand" ? <><Loader2 className="h-4 w-4 animate-spin" /> {WAIT.brand}</> : "Go step by step"}</button>}
               </div>
@@ -403,10 +404,11 @@ export default function MarketingStudio() {
               {problem("brand")}
             </div>
           </form>
+          {tasks ? <Progress tasks={tasks} /> : <WhatHappens ads={adsOn} />}
+          </div>
           {found.length > 0 && (
             <IsThisYou name={b.name.trim()} pages={found} busy={!!busy} onUse={auto} onNone={() => { setFound([]); setError({ step: "brand", text: "No problem. Write a line about what you sell, and Orbit will do the rest." }); openDetails(); }} />
           )}
-          {tasks && <Progress tasks={tasks} />}
         </Stage>
 
         {work.brief && (
@@ -435,7 +437,7 @@ export default function MarketingStudio() {
             <div className="card p-5 sm:p-6">
               <ChatMarkdown text={work.research} />
               <div className="mt-5 border-t border-line pt-4">
-                <div className="flex items-center justify-between"><p className="text-xs font-semibold text-sky-700">Sources</p><CopyButton text={work.research} /></div>
+                <div className="flex items-center justify-between"><p className="text-sm font-semibold text-ink">Sources</p><CopyButton text={work.research} /></div>
                 <ol className="mt-1 space-y-1">
                   {work.sources.map((s, i) => (
                     <li key={s.url} className="flex gap-1.5 text-xs">
@@ -452,16 +454,16 @@ export default function MarketingStudio() {
 
         {canMake && (
           <Stage n={work.research ? 4 : 3} title="Your marketing" innerRef={makeRef}>
-            <div role="tablist" aria-label="Your marketing" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-paper-sunk p-1">
+            <div role="tablist" aria-label="Your marketing" className="sticky top-16 z-20 -mx-4 flex gap-1 overflow-x-auto bg-paper px-4 py-2.5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
               {TABS.map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                  className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors ${tab === t.id ? "bg-paper-raised text-ink shadow-soft" : "text-ink-soft hover:text-ink"}`}>
+                  className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === t.id ? "bg-ink text-white" : "text-ink-soft hover:bg-paper-sunk hover:text-ink"}`}>
                   {t.label}
                 </button>
               ))}
             </div>
 
-            <div role="tabpanel" className="mt-5">
+            <div role="tabpanel" className="mt-4">
               {tab === "script" && (
                 <div className="mb-4 grid gap-4 sm:max-w-xl sm:grid-cols-2">
                   <Field label="Length"><select className="field" value={work.seconds} onChange={(e) => patch({ seconds: Number(e.target.value) })}>{REEL_LENGTHS.map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></Field>
@@ -485,7 +487,7 @@ export default function MarketingStudio() {
                   <button type="button" onClick={() => run(tab)} disabled={!!busy || !filled} className="btn-outline"><RefreshCw className="h-4 w-4" /> {tab === "path" ? "Update my path" : isCheck ? "Check again" : "Write again"}</button>
                 ) : goButton(tab, current.make, !filled)}
                 {isCheck && tab !== "health" && work[tab as keyof typeof LEARNED] && !busy && (
-                  <button type="button" className="btn-primary" onClick={() => { setTab("ads"); run("ads"); }}>Write ads from this <ArrowRight className="h-4 w-4" /></button>
+                  <button type="button" className="btn-primary" onClick={() => { setTab("ads"); run("ads"); }}>Write ads from this</button>
                 )}
                 {(work.path || work.ads || work.script || work.plan || learned.length > 0) && (
                   <button type="button" onClick={downloadKit} className="btn-ghost"><Download className="h-4 w-4" /> Download everything</button>
@@ -511,14 +513,14 @@ export default function MarketingStudio() {
           </Stage>
         )}
 
-        <div className="mt-14 max-w-2xl space-y-2 text-xs leading-relaxed text-ink-faint">
+        <div className="mt-16 max-w-2xl space-y-2 border-t border-line pt-6 text-xs leading-relaxed text-ink-soft">
           <p>
             Orbit advises and writes; it doesn&apos;t post, spend money or see your ad accounts. AI can be wrong, so check every fact and price before you publish. Your details, and whatever you paste, go to AI, web search and image services to do this work.
           </p>
           <p>
             {signedIn ? "Saved on this device while you're signed in." : signedIn === false ? "Nothing is saved: download your kit before you close this page, or sign in to keep it on this device." : "Download your kit before you close this page."}
             {signedIn && (work.brief || b.name) && (
-              <button type="button" className="ml-2 inline-flex items-center gap-1 underline underline-offset-2 hover:text-clay-600" onClick={() => { clearMarketing(); started.current = false; setWork(BLANK); }}>
+              <button type="button" className="ml-2 inline-flex items-center gap-1 underline underline-offset-2 hover:text-beam-600" onClick={() => { clearMarketing(); started.current = false; setWork(BLANK); }}>
                 <Trash2 className="h-3 w-3" /> Clear it
               </button>
             )}
@@ -535,10 +537,10 @@ function Stage({ n, title, innerRef, fold = false, children }: { n: number; titl
   const [open, setOpen] = useState(!fold);
   useEffect(() => setOpen(!fold), [fold]);
   return (
-    <section ref={innerRef} className="mt-12 scroll-mt-24">
-      <h2 className="mb-4 flex items-baseline gap-3 font-serif text-2xl text-ink">
-        <span className="text-clay-500">{n}</span> {title}
-        {fold && <button type="button" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${title.toLowerCase()}`} className="font-sans text-sm font-medium text-clay-600 hover:underline" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button>}
+    <section ref={innerRef} className="mt-14 scroll-mt-24">
+      <h2 className="display mb-5 flex items-center gap-3 text-2xl text-ink">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-ink text-base text-white">{n}</span> {title}
+        {fold && <button type="button" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${title.toLowerCase()}`} className="link text-sm tracking-normal" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button>}
       </h2>
       {open && children}
     </section>

@@ -29,7 +29,7 @@ function createWindow() {
     minWidth: 420,
     minHeight: 600,
     title: "Orbit",
-    backgroundColor: "#1b120d",
+    backgroundColor: "#0e1a40",
     icon: ICON,
     autoHideMenuBar: false,
     webPreferences: {

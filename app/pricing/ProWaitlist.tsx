@@ -52,7 +52,7 @@ export default function ProWaitlist() {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="you@email.com"
-        className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-clay-400"
+        className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-beam-400"
       />
       <button type="submit" disabled={state === "sending"} className="btn-primary w-full justify-center">
         {state === "sending" ? (
@@ -65,8 +65,8 @@ export default function ProWaitlist() {
           </>
         )}
       </button>
-      {state === "error" && <p className="text-xs text-clay-600">{msg}</p>}
-      <p className="text-center text-[11px] text-ink-faint">
+      {state === "error" && <p className="text-xs text-stop-700">{msg}</p>}
+      <p className="text-center text-xs text-ink-faint">
         No card needed. Payments aren&apos;t live yet — we&apos;ll gauge interest first.
       </p>
     </form>

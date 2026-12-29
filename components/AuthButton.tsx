@@ -11,7 +11,7 @@ import { LogIn, LogOut, ChevronDown } from "lucide-react";
 
 type SessionUser = { name?: string | null; email?: string | null; image?: string | null };
 
-export default function AuthButton({ variant = "chat" }: { variant?: "chat" | "nav" }) {
+export default function AuthButton({ variant = "chat" }: { variant?: "chat" | "nav" | "night" }) {
   const [enabled, setEnabled] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [open, setOpen] = useState(false);
@@ -51,7 +51,7 @@ export default function AuthButton({ variant = "chat" }: { variant?: "chat" | "n
     return (
       <button
         onClick={() => signIn("google")}
-        className={variant === "nav" ? "btn-ghost" : "btn-outline py-2 text-sm"}
+        className={variant === "night" ? "btn-night" : "btn-outline"}
         title="Sign in with Google"
       >
         <LogIn className="h-4 w-4" />
@@ -67,14 +67,14 @@ export default function AuthButton({ variant = "chat" }: { variant?: "chat" | "n
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-full border border-line bg-paper-raised py-1 pl-1 pr-2 text-sm transition hover:shadow-soft"
+        className="flex items-center gap-1.5 rounded-full border border-line bg-paper-raised py-1 pl-1 pr-2 text-sm text-ink"
         title={label}
       >
         {user.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={user.image} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
         ) : (
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-clay-500 text-xs font-semibold text-white">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-beam-500 text-xs font-semibold text-white">
             {initial}
           </span>
         )}

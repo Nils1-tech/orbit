@@ -31,7 +31,7 @@ export function AdSearch({ looks, theirs, shops, busy, locked, problem, onFind, 
             {offered.map((s) => <button key={s} type="button" className="chip" disabled={locked} onClick={() => onFind(s)}>{s}</button>)}
           </p>
         )}
-        {problem && <p role="alert" className="mt-3 text-clay-700">{problem}</p>}
+        {problem && <p role="alert" className="mt-3 text-stop-700">{problem}</p>}
       </form>
       {looks.map((l) => <Look key={l.query} look={l} theirs={theirs} onTheirs={onTheirs} />)}
       {looks.length > 0 && (
@@ -49,7 +49,7 @@ function Look({ look, theirs, onTheirs }: { look: AdLook; theirs: string[]; onTh
   const shown = all ? chosen : chosen.slice(0, 6);
   return (
     <div className="mt-6 border-t border-line pt-5">
-      <h3 className="break-words font-serif text-lg text-ink">{look.query}</h3>
+      <h3 className="break-words display text-lg text-ink">{look.query}</h3>
       {!look.sellers.length && (
         <p className="mt-1 text-ink-soft">
           Google lists no ads for {look.site ? "this website" : "this name"}{look.india ? " in India" : ""}. {look.site ? "They may advertise only on Instagram and Facebook, or not at all." : "Try their website instead."}
@@ -62,7 +62,7 @@ function Look({ look, theirs, onTheirs }: { look: AdLook; theirs: string[]; onTh
             {look.sellers.slice(0, 8).map((s) => (
               <li key={s.id}>
                 <label className="flex cursor-pointer items-start gap-2.5">
-                  <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-clay-500" checked={theirs.includes(s.id)} onChange={(e) => onTheirs(e.target.checked ? [...theirs, s.id] : theirs.filter((t) => t !== s.id))} />
+                  <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-beam-500" checked={theirs.includes(s.id)} onChange={(e) => onTheirs(e.target.checked ? [...theirs, s.id] : theirs.filter((t) => t !== s.id))} />
                   <span className="min-w-0 break-words"><span className="font-medium text-ink">{s.name}</span><br /><span className="text-ink-soft">{sellerLine(s, look)}</span></span>
                 </label>
               </li>
@@ -76,7 +76,7 @@ function Look({ look, theirs, onTheirs }: { look: AdLook; theirs: string[]; onTh
         </ul>
       )}
       {chosen.length > 0 && !chosen.some((a) => a.words) && <p className="mt-3 text-xs text-ink-soft">Orbit couldn&apos;t read the words in these: most are inside a picture. Open them, and paste what they say below if you want them studied.</p>}
-      {chosen.length > 6 && <button type="button" className="mt-3 text-xs font-medium text-clay-600 hover:underline" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${chosen.length - 6} more`}</button>}
+      {chosen.length > 6 && <button type="button" className="mt-3 text-xs font-medium text-beam-600 hover:underline" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${chosen.length - 6} more`}</button>}
     </div>
   );
 }

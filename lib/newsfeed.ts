@@ -21,7 +21,7 @@ export const SOURCES: Source[] = [
   { name: "The Verge AI", url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml" },
   { name: "MIT Tech Review AI", url: "https://www.technologyreview.com/topic/artificial-intelligence/feed" },
   {
-    name: "Google News · AI",
+    name: "Google News",
     url: "https://news.google.com/rss/search?q=artificial%20intelligence%20when:7d&hl=en-US&gl=US&ceid=US:en",
   },
 ];
@@ -56,7 +56,10 @@ function stripHtml(s: string): string {
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
-    .replace(/&#39;/g, "'")
+    .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (all, hex, dec) => {
+      const code = hex ? parseInt(hex, 16) : Number(dec);
+      return code > 31 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    })
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -84,6 +87,11 @@ function findImage(item: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+/** Cut at a word, never in the middle of one. */
+function shorten(s: string, max: number): string {
+  return s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}
+
 async function fetchSource(src: Source): Promise<FeedItem[]> {
   try {
     const controller = new AbortController();
@@ -107,7 +115,10 @@ async function fetchSource(src: Source): Promise<FeedItem[]> {
 
     const items: FeedItem[] = [];
     for (const it of raw as Record<string, unknown>[]) {
-      const title = stripHtml(text(it.title));
+      let title = stripHtml(text(it.title));
+      // Google News lists other sites' stories: name the site, not Google.
+      const site = stripHtml(text(it.source));
+      if (site && title.endsWith(` - ${site}`)) title = title.slice(0, -site.length - 3).trim();
       // link: RSS string, or Atom <link href=...>
       let url = text(it.link);
       if (!url) {
@@ -118,11 +129,12 @@ async function fetchSource(src: Source): Promise<FeedItem[]> {
       if (!title || !url) continue;
       const dateStr = text(it.pubDate) || text(it.published) || text(it.updated);
       const publishedAt = dateStr ? Date.parse(dateStr) : Date.now();
-      const summary = stripHtml(text(it.description) || text(it.summary)).slice(0, 180);
+      const about = stripHtml(text(it.description) || text(it.summary));
+      const summary = about.startsWith(title.slice(0, 40)) ? "" : shorten(about, 180);
       items.push({
         title,
         url,
-        source: src.name,
+        source: site || src.name,
         publishedAt: isNaN(publishedAt) ? Date.now() : publishedAt,
         image: findImage(it),
         summary: summary || undefined,
@@ -136,8 +148,13 @@ async function fetchSource(src: Source): Promise<FeedItem[]> {
 
 export async function getAINews(limit = 24): Promise<{ items: FeedItem[]; ok: boolean }> {
   const results = await Promise.allSettled(SOURCES.map(fetchSource));
+  // Google News is far busier than the AI news desks, so it fills at most a third of the list.
   const all: FeedItem[] = [];
-  for (const r of results) if (r.status === "fulfilled") all.push(...r.value);
+  results.forEach((r, i) => {
+    if (r.status !== "fulfilled") return;
+    const newest = r.value.sort((a, b) => b.publishedAt - a.publishedAt);
+    all.push(...(SOURCES[i].name === "Google News" ? newest.slice(0, Math.floor(limit / 3)) : newest));
+  });
 
   // dedupe by normalized title
   const seen = new Set<string>();
@@ -149,5 +166,9 @@ export async function getAINews(limit = 24): Promise<{ items: FeedItem[]; ok: bo
   });
 
   deduped.sort((a, b) => b.publishedAt - a.publishedAt);
-  return { items: deduped.slice(0, limit), ok: deduped.length > 0 };
+  const items = deduped.slice(0, limit);
+  // The first story is shown large, so it's the newest one that comes with a picture.
+  const lead = items.findIndex((i) => i.image);
+  if (lead > 0) items.unshift(...items.splice(lead, 1));
+  return { items, ok: deduped.length > 0 };
 }

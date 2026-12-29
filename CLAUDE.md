@@ -123,7 +123,14 @@ strongest available model for it. Replies are labelled only "Orbit · <level>".
   Saved in the browser only when signed in (`clearConversations()` wipes it too). It does not post or run ads.
 
 ## Conventions
-- Tailwind only; warm palette defined in `tailwind.config.ts` (clay/sage/sky + paper/ink).
+- Look: night-sky navy (`night`), one marigold sun (`sun`, primary buttons and "you are here"), one blue (`beam`, links and
+  choices), `stop` for errors, on a cool `paper`. All defined in `tailwind.config.ts`. One typeface, Anek (Latin + Devanagari):
+  headings use the wide cut through `.display`. Shared pieces are in `app/globals.css` (`.btn-*`, `.field`, `.card`, `.link`).
+  The bold thing is the 3D planet on the home page (`components/site/Hero3D.tsx`); keep the rest quiet. No emoji as icons,
+  no ALL-CAPS labels, no arrows on buttons, no fade-in on every section.
+- Home page answers in `components/site/Examples.tsx` are real Orbit replies with their date. Replace them only with real ones.
+- A question typed on the home page reaches the chat through `lib/handoff.ts`; `/chat#research` opens a mode.
+- Tailwind only.
   Do NOT build dynamic class strings like `bg-${x}-500` — use the explicit ACCENT maps.
 - User-facing control is the Effort dial (Quick/Balanced/Smart/Max), NOT model names — keep
   model names out of the chat/product UI. Tune a level by editing its `routes` in `EFFORT_TIERS`.

@@ -1,25 +1,25 @@
 ---
-title: "How to pick the right AI model for the task"
+title: "Quick, Balanced, Smart or Max: which one to pick"
 date: "2026-12-16"
 tag: "How-to"
-excerpt: "Fast, balanced, or more capable? A simple way to choose without overthinking it."
+excerpt: "Orbit has one dial for how hard it thinks. Here is a simple way to set it."
 author: "Nilesh"
 ---
 
-One of the most common questions we hear: *which model should I use?* Here's a
-simple way to decide — no benchmarks required.
+One of the most common questions we hear: *which AI model should I use?* In Orbit you
+don't have to know. You choose how hard Orbit should think, and it picks the model.
 
-## Start fast, upgrade when needed
+## Start in the middle, move when you need to
 
-- **Fast** — quick questions, short drafts, rephrasing. Low cost, near-instant.
-- **Balanced** — the default for most work: summaries, planning, everyday writing.
-- **More capable** — harder reasoning, careful analysis, tricky research.
+- **Quick** is for short questions, rephrasing and small drafts. The answer comes fast.
+- **Balanced** is where Orbit starts, and it suits most work: summaries, planning, everyday writing.
+- **Smart** is for comparisons, longer writing and harder questions.
+- **Max** is for maths, code and tricky problems. It is slower, because it thinks for longer.
 
-A good habit: begin on **Balanced**. If an answer feels shallow for a hard task,
-bump up to **More capable**. If you're just rephrasing a sentence, drop to **Fast**.
+A good habit: begin on **Balanced**. If an answer feels shallow for a hard task, move up
+to **Smart** or **Max**. If you're only rephrasing a sentence, drop to **Quick**.
 
 ## It's not about the brand
 
-Model names change constantly. What matters is matching the *effort* to the *task*.
-Orbit keeps the choice to three friendly options and routes to an available
-provider behind the scenes — so you can focus on the work, not the infrastructure.
+Model names change all the time. What matters is matching the *effort* to the *task*, so
+that is the only choice Orbit asks you to make.

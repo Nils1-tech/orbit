@@ -384,12 +384,12 @@ export async function openChatStream(
 /* --- Clearly-labeled mock, used only when NO provider key is configured --- */
 
 const MOCK_LINES = [
-  "Orbit isn't connected to a live AI model yet, so this is a sample reply — not a real answer.",
+  "Orbit isn't connected to a live AI model yet, so this is a sample reply, not a real answer.",
   "",
   "To get real responses, an operator needs to add a model provider API key "
     + "(for example OPENROUTER_API_KEY or GROQ_API_KEY) on the server and redeploy.",
   "",
-  "Everything else in Orbit is real: your message, this conversation, modes, and the model picker all work.",
+  "Everything else in Orbit is real: your message, this conversation, the modes and the thinking levels all work.",
 ];
 
 export async function* streamMock(): AsyncGenerator<string> {

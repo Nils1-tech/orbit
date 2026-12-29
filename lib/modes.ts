@@ -7,7 +7,7 @@ export type Mode = {
   /** Server-side system instruction that tunes the model for this mode. */
   system: string;
   /** Accent used in the UI (maps to Tailwind color families). */
-  accent: "clay" | "sky" | "sage" | "ink";
+  accent: "sun" | "sky" | "sage" | "ink";
   /** Starter prompt cards shown on an empty conversation. */
   starters: string[];
   /** Web search before answering: every time, only when the question needs current
@@ -62,7 +62,7 @@ export const MODES: Record<ModeId, Mode> = {
     id: "everyday",
     name: "Everyday",
     tagline: "Write, summarize, brainstorm, and plan.",
-    accent: "clay",
+    accent: "sun",
     search: "auto",
     system: build(
       `Right now you're in Everyday mode — the user's go-to for work and life. ` +

@@ -279,14 +279,14 @@ export const EFFORT_TIERS: EffortTier[] = [
   {
     id: "quick",
     name: "Quick",
-    blurb: "Fast & light — everyday questions and quick drafts. Uses the fewest tokens.",
+    blurb: "Fast, short answers for everyday questions and drafts.",
     routes: [QWEN_FAST, GPT_OSS_20B, GEMINI_LITE],
     patience: { aliveMs: 5_000, answerMs: 8_000 },
   },
   {
     id: "balanced",
     name: "Balanced",
-    blurb: "A strong all-rounder for most tasks — the best default.",
+    blurb: "Right for most things. Orbit starts here.",
     // "medium", not "low": low got simple money maths wrong, confidently.
     routes: [GPT_OSS_120B("medium", 3072), QWEN_FAST, GPT_OSS_20B, GEMINI_LITE],
     patience: { aliveMs: 6_000, answerMs: 10_000 },
@@ -294,7 +294,7 @@ export const EFFORT_TIERS: EffortTier[] = [
   {
     id: "smart",
     name: "Smart",
-    blurb: "A bigger model for harder questions, writing and analysis.",
+    blurb: "Thinks harder: comparisons, longer writing, tougher questions.",
     routes: [
       NEMOTRON_SUPER(false),
       GPT_OSS_120B("medium", 3072),
@@ -306,7 +306,7 @@ export const EFFORT_TIERS: EffortTier[] = [
   {
     id: "max",
     name: "Max",
-    blurb: "Deepest reasoning — coding, maths and tricky problems. Slower, costs the most.",
+    blurb: "The most careful thinking, for maths, code and tricky problems. Slower.",
     routes: [
       NEMOTRON_SUPER(true),
       GPT_OSS_120B("high", 4096),

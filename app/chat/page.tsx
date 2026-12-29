@@ -2,39 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Plus,
-  Trash2,
-  SendHorizonal,
-  Menu,
-  X,
-  Search,
-  GraduationCap,
-  PencilLine,
-  ChevronDown,
-  Check,
-  Copy,
-  RotateCcw,
-  CircleDot,
-  CircleDashed,
-  Info,
-  Zap,
-  Gauge,
-  Brain,
-  Rocket,
-  Lock,
-  Maximize2,
-  Wand2,
-  RefreshCw,
-  Code2,
-  UserRound,
+  ArrowUp, Check, ChevronDown, Code2, Copy, GraduationCap, Info, Lock, Maximize2, Menu, PencilLine, Plus, RotateCcw, Search, Trash2, UserRound, X,
 } from "lucide-react";
-import { OrbitMark, OrbitWordmark } from "@/components/Logo";
+import { EffortMark, OrbitMark, OrbitWordmark } from "@/components/Logo";
 import AuthButton from "@/components/AuthButton";
 import ChatMarkdown from "@/components/ChatMarkdown";
 import { MODE_LIST, getMode } from "@/lib/modes";
 import { EFFORT_TIERS, getEffort, DEFAULT_EFFORT, type EffortId } from "@/lib/models";
-import { SKILLS, applySkill, type Skill } from "@/lib/skills";
+import { SKILLS, SKILL_BLANK, applySkill, type Skill } from "@/lib/skills";
 import type { Conversation, Message, ModeId, Profile } from "@/lib/types";
+import { takeOver } from "@/lib/handoff";
 import { loadConversations, saveConversations, clearConversations, uid, titleFrom } from "@/lib/store";
 import { checkSignedIn, fetchRemote, pushRemote, deleteRemote, mergeConversations } from "@/lib/sync";
 
@@ -48,43 +25,19 @@ const MODE_ICON: Record<ModeId, React.ComponentType<{ className?: string }>> = {
   code: Code2,
 };
 
-// Each effort level gets its own icon. The model behind it is never shown.
-const EFFORT_ICON: Record<EffortId, React.ComponentType<{ className?: string }>> = {
-  quick: Zap,
-  balanced: Gauge,
-  smart: Brain,
-  max: Rocket,
+// Written out in full so Tailwind keeps them.
+const ACCENT: Record<ModeId, string> = {
+  everyday: "bg-sun-100 text-sun-700",
+  research: "bg-sky-100 text-sky-700",
+  study: "bg-sage-100 text-sage-700",
+  code: "bg-beam-100 text-beam-700",
 };
 
-// Explicit class maps so Tailwind keeps these in the build (no dynamic strings).
-const ACCENT: Record<
-  ModeId,
-  { active: string; dot: string; ring: string; soft: string }
-> = {
-  everyday: {
-    active: "bg-clay-500 text-white",
-    dot: "text-clay-500",
-    ring: "focus:ring-clay-100",
-    soft: "bg-clay-50 text-clay-700 border-clay-100",
-  },
-  research: {
-    active: "bg-sky-500 text-white",
-    dot: "text-sky-500",
-    ring: "focus:ring-sky-100",
-    soft: "bg-sky-100 text-sky-700 border-sky-300/40",
-  },
-  study: {
-    active: "bg-sage-500 text-white",
-    dot: "text-sage-500",
-    ring: "focus:ring-sage-100",
-    soft: "bg-sage-100 text-sage-700 border-sage-300/40",
-  },
-  code: {
-    active: "bg-ink text-white",
-    dot: "text-ink",
-    ring: "focus:ring-ink/10",
-    soft: "bg-paper-sunk text-ink border-line",
-  },
+const PLACEHOLDER: Record<ModeId, string> = {
+  everyday: "Ask Orbit anything",
+  research: "What should Orbit look up?",
+  study: "What are you learning?",
+  code: "Paste code, or say what to build",
 };
 
 export default function Workspace() {
@@ -276,7 +229,7 @@ export default function Workspace() {
     }
   }
 
-  async function send(text: string, opts?: { verbose?: boolean }) {
+  async function send(text: string, opts?: { verbose?: boolean; mode?: ModeId }) {
     const content = text.trim();
     if (!content || loading) return;
 
@@ -287,7 +240,7 @@ export default function Workspace() {
       conv = {
         id: uid(),
         title: titleFrom(content),
-        mode: curMode,
+        mode: opts?.mode ?? curMode,
         effort: curEffort,
         messages: [],
         createdAt: Date.now(),
@@ -420,9 +373,35 @@ export default function Workspace() {
   }
 
   function insertSkill(skill: Skill) {
-    setInput((prev) => applySkill(skill, prev));
-    taRef.current?.focus();
+    const text = applySkill(skill, input);
+    setInput(text);
+    // Select the part to fill in, so typing replaces it.
+    setTimeout(() => {
+      const at = text.indexOf(SKILL_BLANK);
+      taRef.current?.focus();
+      if (at >= 0) taRef.current?.setSelectionRange(at, at + SKILL_BLANK.length);
+    }, 0);
   }
+
+  // Arriving from another page: /chat#study opens that mode, and a question typed on the
+  // home page is sent straight away.
+  useEffect(() => {
+    const wanted = MODE_LIST.find((m) => `#${m.id}` === window.location.hash)?.id;
+    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
+    const asked = takeOver();
+    const start = asked?.mode ?? wanted;
+    if (start) setMode(start);
+    if (asked) send(asked.text, { mode: start });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The box grows with what's typed.
+  useEffect(() => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
 
   function expandLast() {
     if (!active) return;
@@ -437,334 +416,212 @@ export default function Workspace() {
 
   const modeObj = getMode(curMode);
   const effortObj = getEffort(curEffort);
-  const EffortIcon = EFFORT_ICON[effortObj.id];
-  const accent = ACCENT[curMode];
+  const level = EFFORT_TIERS.findIndex((t) => t.id === effortObj.id) + 1;
+  const empty = messages.length === 0;
+  const quiet = "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-night-soft hover:text-white";
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden bg-paper-raised">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-line bg-paper-raised/95 backdrop-blur transition-transform lg:static lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        className={`on-night fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-night text-white transition-transform lg:visible lg:static lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between px-4 py-4">
-          <a href="/" aria-label="Orbit home">
-            <OrbitWordmark />
-          </a>
-          <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu">
+        <div className="flex items-center justify-between px-5 pb-4 pt-5">
+          <a href="/" aria-label="Orbit home"><OrbitWordmark /></a>
+          <button className="-mr-2 rounded-lg p-2 text-night-text hover:text-white lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="px-3">
-          <button className="btn-primary w-full" onClick={startNew}>
-            <Plus className="h-4 w-4" /> New conversation
+          <button className="btn-night w-full justify-start" onClick={startNew}>
+            <Plus className="h-4 w-4" /> New chat
           </button>
         </div>
 
-        <div className="mt-4 flex-1 overflow-y-auto px-2 pb-4">
-          <p className="px-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">
-            History
-          </p>
-          {convs.length === 0 && (
-            <p className="px-2 py-6 text-sm text-ink-faint">
-              Your conversations will appear here.{" "}
+        <div className="mt-5 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-color:#31437c_transparent]">
+          {convs.length === 0 ? (
+            <p className="px-2 text-sm text-night-text">
+              Your chats will appear here.{" "}
               {signedIn
-                ? syncOn
-                  ? "They sync across your devices."
-                  : "They're saved to your account."
-                : "Sign in to save them — otherwise this chat isn't kept."}
+                ? syncOn ? "They follow you to your other devices." : "They're saved on this device."
+                : "Sign in to keep them. Without that, they go when you close this tab."}
             </p>
-          )}
-          <ul className="space-y-0.5">
-            {convs.map((c) => {
-              const Icon = MODE_ICON[c.mode];
-              const activeRow = c.id === activeId;
-              return (
-                <li key={c.id}>
-                  <div
-                    className={`group flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm ${
-                      activeRow ? "bg-paper-sunk text-ink" : "text-ink-soft hover:bg-paper-sunk/60"
-                    }`}
-                  >
-                    <button
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                      onClick={() => {
-                        setActiveId(c.id);
-                        setSidebarOpen(false);
-                      }}
-                    >
-                      <Icon className={`h-4 w-4 shrink-0 ${ACCENT[c.mode].dot}`} />
+          ) : (
+            <ul className="space-y-0.5" aria-label="Your chats">
+              {convs.map((c) => {
+                const Icon = MODE_ICON[c.mode];
+                const on = c.id === activeId;
+                return (
+                  <li key={c.id} className={`group flex items-center rounded-lg text-sm ${on ? "bg-night-soft text-white" : "text-night-text hover:bg-night-soft/60 hover:text-white"}`}>
+                    <button className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left" aria-current={on || undefined} onClick={() => { setActiveId(c.id); setSidebarOpen(false); }}>
+                      <Icon className="h-4 w-4 shrink-0 opacity-70" />
                       <span className="truncate">{c.title}</span>
                     </button>
-                    <button
-                      className="shrink-0 rounded-lg p-1 text-ink-faint opacity-0 transition hover:bg-paper hover:text-clay-600 group-hover:opacity-100"
-                      onClick={() => deleteConv(c.id)}
-                      aria-label="Delete conversation"
-                    >
+                    <button className="mr-1 shrink-0 rounded-md p-1.5 text-night-text hover:text-white focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100" onClick={() => deleteConv(c.id)} aria-label={`Delete chat: ${c.title}`}>
                       <Trash2 className="h-4 w-4" />
                     </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        <div className="border-t border-line px-4 py-3 text-xs text-ink-faint">
-          <div className="flex items-center gap-1.5">
-            {status?.modelConnected ? (
-              <>
-                <CircleDot className="h-3.5 w-3.5 text-sage-500" /> Orbit is online
-              </>
-            ) : status ? (
-              <>
-                <CircleDashed className="h-3.5 w-3.5 text-ink-faint" /> Sample mode (no model key)
-              </>
-            ) : null}
+        <div className="border-t border-night-line px-3 py-3 text-sm text-night-text">
+          <button onClick={() => setPersonalizeOpen(true)} className={quiet}>
+            <UserRound className="h-4 w-4 shrink-0" /> {profile.name || profile.about ? "Orbit knows about you" : "Tell Orbit about you"}
+          </button>
+          <button onClick={() => setWaitlistModel("any")} className={quiet}>
+            <Lock className="h-4 w-4 shrink-0" /> Want GPT or Claude? Join the list
+          </button>
+          <div className="mt-2 space-y-0.5 px-2 text-xs">
+            {status && !status.modelConnected && <p>Sample mode: no AI is connected, so replies are samples.</p>}
+            <p>
+              {signedIn ? (syncOn ? "Chats are saved to your account." : "Chats are saved on this device.")
+                : signedIn === false ? "Chats aren't saved. Sign in to keep them."
+                : signInUnknown ? "Couldn't check your sign-in. Reload to save chats." : ""}
+            </p>
+            {savedTotal > 0 && <p title="Orbit trims old messages and answers simple greetings itself">About {savedTotal.toLocaleString()} tokens saved so far.</p>}
           </div>
-          {signedIn ? (
-            <div className="mt-1 flex items-center gap-1.5 text-sage-600">
-              <RefreshCw className="h-3.5 w-3.5" />
-              {syncOn ? "Synced across your devices" : "Saved on this device"}
-            </div>
-          ) : signedIn === false ? (
-            <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
-              <CircleDashed className="h-3.5 w-3.5" /> Not saved — sign in to keep your chats
-            </div>
-          ) : signInUnknown ? (
-            <div className="mt-1 flex items-center gap-1.5 text-ink-faint">
-              <CircleDashed className="h-3.5 w-3.5" /> Couldn&apos;t check sign-in — reload to save chats
-            </div>
-          ) : null}
-          <button
-            onClick={() => setPersonalizeOpen(true)}
-            className="mt-2 flex w-full items-center gap-1.5 text-ink-soft transition hover:text-ink"
-          >
-            <UserRound className="h-3.5 w-3.5" />
-            {profile.name || profile.about ? (
-              <>Personalise · <span className="text-sage-600">on</span></>
-            ) : (
-              <>Personalise Orbit</>
-            )}
-          </button>
-          <button
-            onClick={() => setWaitlistModel("any")}
-            className="mt-2 inline-flex items-center gap-1.5 text-clay-600 transition hover:text-clay-700"
-          >
-            <Lock className="h-3.5 w-3.5" /> Want GPT-4 / Claude? Join the waitlist
-          </button>
         </div>
       </aside>
 
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-ink/20 lg:hidden" onClick={() => setSidebarOpen(false)} />
-      )}
+      {sidebarOpen && <div className="fixed inset-0 z-30 bg-ink/40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
       {/* Main */}
       <main className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar */}
-        <header className="flex items-center gap-2 border-b border-line bg-paper/80 px-3 py-2.5 backdrop-blur sm:px-5">
-          <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+        <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5">
+          <button className="rounded-lg p-2 text-ink-soft hover:bg-paper-sunk lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
             <Menu className="h-5 w-5" />
           </button>
-
-          {/* Mode switcher */}
-          <div className="flex items-center gap-1 rounded-xl bg-paper-sunk p-1">
-            {MODE_LIST.map((m) => {
-              const Icon = MODE_ICON[m.id];
-              const on = curMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => setActiveMode(m.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition ${
-                    on ? ACCENT[m.id].active : "text-ink-soft hover:text-ink"
-                  }`}
-                  title={m.tagline}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="hidden sm:inline">{m.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex-1" />
-
-          {/* Daily usage meter — only when metering is on (free-for-all launch hides it). */}
+          <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink-soft">{active?.title}</p>
+          {/* Shown only when daily limits are switched on; the free launch has none. */}
           {plan && plan.metered && plan.limit > 0 && status?.modelConnected && (
-            <a
-              href="/pricing"
-              className={`mr-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
-                plan.remaining <= 3
-                  ? "border-clay-300 bg-clay-50 text-clay-700"
-                  : "border-line bg-paper text-ink-soft hover:bg-paper-sunk"
-              }`}
-              title={`${plan.used} of ${plan.limit} daily messages used · ${plan.planName} plan`}
-            >
-              {Math.max(0, plan.remaining)}/{plan.limit} left today
+            <a href="/pricing" className="hidden text-xs text-ink-soft hover:text-ink sm:block" title={`${plan.used} of ${plan.limit} daily messages used on the ${plan.planName} plan`}>
+              {Math.max(0, plan.remaining)} of {plan.limit} left today
             </a>
           )}
-
-          {/* Smart savings meter */}
-          {savedTotal > 0 && (
-            <span
-              className="mr-2 hidden items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50 px-2.5 py-1 text-xs font-medium text-sage-700 sm:inline-flex"
-              title="Tokens Orbit saved by trimming old context and answering concisely"
-            >
-              <Zap className="h-3.5 w-3.5" />
-              Saved ~{savedTotal.toLocaleString()} tokens
-            </span>
-          )}
-
-          {/* Effort dial — the ONLY control. Orbit picks the model for the level. */}
-          <div className="relative">
-            <button
-              className="btn-outline py-2 text-sm"
-              onClick={() => setEffortMenu((v) => !v)}
-              title="How hard should Orbit think? It picks the best model for you."
-            >
-              <EffortIcon className="h-4 w-4 text-clay-500" />
-              <span className="hidden text-ink-faint sm:inline">Effort:</span>
-              <span>{effortObj.name}</span>
-              <ChevronDown className="h-4 w-4 text-ink-faint" />
-            </button>
-            {effortMenu && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setEffortMenu(false)} />
-                <div className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-2xl border border-line bg-paper-raised shadow-lift">
-                  <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                    Effort — Orbit picks the best model
-                  </p>
-                  <div className="p-1.5">
-                    {EFFORT_TIERS.map((t) => {
-                      const Icon = EFFORT_ICON[t.id];
-                      const on = t.id === effortObj.id;
-                      // Locked only when metering is on AND this level isn't in the plan.
-                      // Free-for-all launch (metered off) → nothing is locked.
-                      const locked = !!plan && !!plan.metered && !plan.allowedEfforts.includes(t.id);
-                      return (
-                        <button
-                          key={t.id}
-                          onClick={() => {
-                            if (locked) {
-                              setEffortMenu(false);
-                              window.location.href = "/pricing";
-                            } else {
-                              setActiveEffort(t.id);
-                            }
-                          }}
-                          className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-paper-sunk ${
-                            on ? "bg-paper-sunk" : ""
-                          }`}
-                        >
-                          <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-line bg-paper">
-                            <Icon className={`h-4 w-4 ${locked ? "text-ink-faint" : "text-clay-500"}`} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-1.5">
-                              <span className="text-sm font-semibold text-ink">{t.name}</span>
-                              {on && <Check className="h-4 w-4 text-sage-500" />}
-                              {locked && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-clay-300 bg-clay-50 px-1.5 py-0.5 text-[10px] font-semibold text-clay-700">
-                                  <Lock className="h-2.5 w-2.5" /> Pro
-                                </span>
-                              )}
-                            </span>
-                            <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{t.blurb}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="border-t border-line px-4 py-2.5 text-[11px] leading-snug text-ink-faint">
-                    Higher effort = a stronger model and better answers, but more tokens.
-                    Orbit auto-selects the best available model for each level.
-                    {plan?.metered && plan?.plan === "free" && (
-                      <>
-                        {" "}
-                        <a href="/pricing" className="font-medium text-clay-600 hover:underline">
-                          Unlock Max with Pro →
-                        </a>
-                      </>
-                    )}
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Optional account — appears only when login is configured */}
+          {!empty && <button className="btn-ghost px-3 lg:hidden" onClick={startNew} aria-label="New chat"><Plus className="h-5 w-5" /></button>}
           <AuthButton />
         </header>
 
-        {/* Conversation / empty state */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-            {curMode === "research" && status && !status.searchConnected && (
-              <div className={`mb-5 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${ACCENT.research.soft}`}>
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  Live web search isn&apos;t connected on this server yet, so Research answers use the
-                  model&apos;s own knowledge and won&apos;t include sources. Add Google Custom Search
-                  (GOOGLE_SEARCH_API_KEY + GOOGLE_SEARCH_CX) or a Tavily key to turn on real citations.
-                </span>
+        {/* The greeting on an empty chat, the conversation after that */}
+        <div ref={scrollRef} className={`overflow-y-auto ${empty ? "flex min-h-0 flex-[3] flex-col justify-end" : "flex-1"}`}>
+          <div className="mx-auto w-full max-w-3xl px-4 pb-6 pt-2 sm:px-6">
+            {empty ? (
+              <div className="animate-rise pt-2 text-center">
+                <OrbitMark className="mx-auto h-14 w-14 text-ink" />
+                <h1 className="display mt-4 text-3xl leading-tight text-ink sm:text-[2.6rem]">{profile.name ? `Hi ${profile.name}, how can Orbit help?` : "How can Orbit help?"}</h1>
+                <p className="mt-2 text-ink-soft">{modeObj.tagline}</p>
+                {status && !status.modelConnected && <p className="mt-2 text-sm text-ink-soft">No AI is connected on this server yet, so replies are marked as samples.</p>}
+              </div>
+            ) : (
+              <div className="space-y-8" aria-live="polite">
+                {messages.map((m) => (
+                  <Bubble key={m.id} msg={m} waiting={loading && m === messages[messages.length - 1] && !m.content && !m.error} onRetry={retryLast} onExpand={expandLast} />
+                ))}
               </div>
             )}
-
-            {messages.length === 0 ? (
-              <EmptyState mode={curMode} onPick={(s) => send(s)} connected={status?.modelConnected ?? true} onSkill={insertSkill} />
-            ) : (
-              <div className="space-y-5">
-                {messages.map((m) => (
-                  <Bubble key={m.id} msg={m} onRetry={retryLast} onExpand={expandLast} />
-                ))}
-                {loading && messages[messages.length - 1]?.content === "" && (
-                  <div className="flex items-center gap-1.5 pl-11 text-ink-faint">
-                    <span className="h-2 w-2 animate-blink rounded-full bg-clay-400" />
-                    <span className="h-2 w-2 animate-blink rounded-full bg-clay-400" style={{ animationDelay: "0.2s" }} />
-                    <span className="h-2 w-2 animate-blink rounded-full bg-clay-400" style={{ animationDelay: "0.4s" }} />
-                  </div>
-                )}
-              </div>
+            {curMode === "research" && status && !status.searchConnected && (
+              <p className="mt-6 flex items-start gap-2 rounded-xl bg-sun-50 px-4 py-3 text-sm text-sun-700">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                Web search isn&apos;t switched on for this server, so Research answers come from what the AI already knows and have no sources.
+              </p>
             )}
           </div>
         </div>
 
-        {/* Composer */}
-        <div className="border-t border-line bg-paper/80 px-3 py-3 backdrop-blur sm:px-5">
+        {/* Composer: one element in both layouts, so typing is never interrupted */}
+        <div className="shrink-0 px-3 pb-3 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">
-            <div className={`flex items-end gap-2 rounded-2xl border border-line bg-paper-raised p-2 shadow-soft focus-within:ring-2 ${accent.ring}`}>
+            <div className="rounded-3xl border border-line bg-paper-raised p-2.5 shadow-lift transition-colors focus-within:border-beam-300">
               <textarea
                 ref={taRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     send(input);
                   }
                 }}
                 rows={1}
-                placeholder={`Message Orbit · ${modeObj.name} mode`}
-                className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none"
+                aria-label="Message"
+                placeholder={PLACEHOLDER[curMode]}
+                className="block max-h-52 min-h-[3rem] w-full resize-none bg-transparent px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:outline-none"
               />
-              <button
-                className="btn-primary h-10 w-10 shrink-0 rounded-xl p-0"
-                onClick={() => send(input)}
-                disabled={loading || !input.trim()}
-                aria-label="Send"
-              >
-                <SendHorizonal className="h-4 w-4" />
-              </button>
+              <div className="mt-1 flex items-center gap-1">
+                <div role="radiogroup" aria-label="Mode" className="flex min-w-0 items-center gap-0.5">
+                  {MODE_LIST.map((m) => {
+                    const Icon = MODE_ICON[m.id];
+                    const on = curMode === m.id;
+                    return (
+                      <button key={m.id} type="button" role="radio" aria-checked={on} aria-label={m.name} title={`${m.name}: ${m.tagline}`} onClick={() => setActiveMode(m.id)}
+                        className={`flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-medium transition-colors sm:px-2.5 ${on ? ACCENT[m.id] : "text-ink-soft hover:bg-paper-sunk hover:text-ink"}`}>
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className={on ? "max-[379px]:hidden" : "hidden sm:inline"}>{m.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex-1" />
+
+                {/* How hard Orbit thinks. Orbit picks the model; its name is never shown. */}
+                <div className="relative">
+                  <button type="button" className="flex items-center gap-1 rounded-xl px-1.5 py-2 text-sm font-medium text-ink-soft sm:gap-1.5 sm:px-2 transition-colors hover:bg-paper-sunk hover:text-ink"
+                    onClick={() => setEffortMenu((v) => !v)} aria-haspopup="menu" aria-expanded={effortMenu} aria-label={`How hard Orbit thinks: ${effortObj.name}`}>
+                    <EffortMark small rings={level} className="h-6 w-6 text-beam-500" />
+                    {effortObj.name}
+                    <ChevronDown className="hidden h-4 w-4 sm:block" />
+                  </button>
+                  {effortMenu && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setEffortMenu(false)} />
+                      <div role="menu" aria-label="How hard Orbit thinks" className={`absolute right-[-3.25rem] z-20 w-[19.5rem] overflow-y-auto rounded-2xl border border-line bg-paper-raised p-1.5 shadow-lift sm:right-0 ${empty ? "top-full mt-2 max-h-[42dvh]" : "bottom-full mb-2 max-h-[60dvh]"}`}>
+                        {EFFORT_TIERS.map((t, i) => {
+                          const on = t.id === effortObj.id;
+                          // Locked only when limits are on and this level isn't in the plan.
+                          const locked = !!plan && !!plan.metered && !plan.allowedEfforts.includes(t.id);
+                          return (
+                            <button key={t.id} type="button" role="menuitemradio" aria-checked={on}
+                              onClick={() => { if (locked) { setEffortMenu(false); window.location.href = "/pricing"; } else setActiveEffort(t.id); }}
+                              className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-paper ${on ? "bg-beam-50" : ""}`}>
+                              <EffortMark rings={i + 1} className="mt-0.5 h-7 w-7 shrink-0 text-beam-500" />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                                  {t.name}
+                                  {on && <Check className="h-4 w-4 text-beam-500" />}
+                                  {locked && <span className="rounded-full bg-sun-100 px-2 text-xs text-sun-700">Pro</span>}
+                                </span>
+                                <span className="block text-xs text-ink-soft">{t.blurb}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <button type="button" className="btn-primary h-10 w-10 shrink-0 rounded-full p-0" onClick={() => send(input)} disabled={loading || !input.trim()} aria-label="Send">
+                  <ArrowUp className="h-5 w-5" />
+                </button>
+              </div>
             </div>
-            <p className="mt-2 text-center text-[11px] text-ink-faint">
-              Orbit can make mistakes — please check important info. Orbit runs on a blend of leading open AI models.
-            </p>
+            {!empty && <p className="mt-2 text-center text-xs text-ink-faint">Orbit can make mistakes, so check important information.</p>}
           </div>
         </div>
+
+        {empty && (
+          <div className="flex min-h-0 flex-[4] flex-col overflow-y-auto px-3 pb-3 sm:px-6">
+            <Ideas mode={curMode} onPick={(s) => send(s)} onSkill={insertSkill} />
+            <p className="mt-auto pt-6 text-center text-xs text-ink-faint">Orbit can make mistakes, so check important information. It runs on several open AI models.</p>
+          </div>
+        )}
       </main>
 
       {waitlistModel !== null && (
@@ -801,16 +658,12 @@ function PersonalizeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
       <div className="relative w-full max-w-md rounded-2xl border border-line bg-paper-raised p-6 shadow-lift">
         <button onClick={onClose} className="absolute right-3 top-3 text-ink-faint hover:text-ink" aria-label="Close">
           <X className="h-5 w-5" />
         </button>
-        <div className="mb-1 inline-flex items-center gap-1.5 text-sage-600">
-          <UserRound className="h-4 w-4" />
-          <span className="text-xs font-semibold uppercase tracking-wide">Personalise</span>
-        </div>
-        <h3 className="font-serif text-xl text-ink">Help Orbit get to know you</h3>
+        <h3 className="display text-2xl text-ink">Help Orbit get to know you</h3>
         <p className="mt-1.5 text-sm text-ink-soft">
           Optional. Orbit will greet you by name and tailor its answers to you. Saved in this
           browser and sent with your messages to the AI that answers them.
@@ -821,7 +674,7 @@ function PersonalizeModal({
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Nilesh"
+              placeholder="Priya"
               maxLength={80}
               className="field w-full"
               autoFocus
@@ -836,10 +689,10 @@ function PersonalizeModal({
               onChange={(e) => setAbout(e.target.value)}
               rows={4}
               maxLength={600}
-              placeholder="e.g. I'm a 2nd-year engineering student. Explain things simply with examples, and keep answers short unless I ask for detail."
+              placeholder="I'm a 2nd-year engineering student. Explain things simply with examples, and keep answers short unless I ask for detail."
               className="field w-full resize-none"
             />
-            <p className="mt-1 text-right text-[11px] text-ink-faint">{about.length}/600</p>
+            <p className="mt-1 text-right text-xs text-ink-faint">{about.length}/600</p>
           </div>
           <div className="flex gap-2">
             <button
@@ -881,7 +734,7 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
       <div className="relative w-full max-w-sm rounded-2xl border border-line bg-paper-raised p-6 shadow-lift">
         <button onClick={onClose} className="absolute right-3 top-3 text-ink-faint hover:text-ink">
           <X className="h-5 w-5" />
@@ -891,7 +744,7 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
             <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-sage-50 text-sage-600">
               <Check className="h-6 w-6" />
             </div>
-            <h3 className="font-serif text-xl text-ink">You&apos;re on the list!</h3>
+            <h3 className="display text-2xl text-ink">You&apos;re on the list!</h3>
             <p className="mt-2 text-sm text-ink-soft">
               We&apos;ll let you know if we add {model === "any" ? "premium models" : model}. Thanks for the interest!
             </p>
@@ -899,16 +752,12 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
           </div>
         ) : (
           <>
-            <div className="mb-1 inline-flex items-center gap-1.5 text-clay-600">
-              <Lock className="h-4 w-4" />
-              <span className="text-xs font-semibold uppercase tracking-wide">Premium models</span>
-            </div>
-            <h3 className="font-serif text-xl text-ink">
-              Want {model === "any" ? "GPT-4, Claude & more" : model}?
+            <h3 className="display text-2xl text-ink">
+              Want {model === "any" ? "GPT, Claude and more" : model}?
             </h3>
             <p className="mt-1.5 text-sm text-ink-soft">
-              Premium models aren&apos;t free to run, so we&apos;re gauging interest first. Leave your email and
-              we&apos;ll tell you when they&apos;re available.
+              These cost money to run, so Orbit is counting who wants them first. Leave your email and
+              we&apos;ll write when they&apos;re here.
             </p>
             <form onSubmit={submit} className="mt-4 space-y-2.5">
               <input
@@ -920,7 +769,7 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
                 className="field w-full"
                 autoFocus
               />
-              {state === "error" && <p className="text-xs text-clay-600">{msg}</p>}
+              {state === "error" && <p className="text-xs text-stop-700">{msg}</p>}
               <button
                 type="submit"
                 disabled={state === "sending"}
@@ -929,7 +778,7 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
                 {state === "sending" ? "Joining…" : "Join the waitlist"}
               </button>
             </form>
-            <p className="mt-2.5 text-center text-[11px] text-ink-faint">
+            <p className="mt-2.5 text-center text-xs text-ink-faint">
               No spam. Just one email if it launches.
             </p>
           </>
@@ -939,78 +788,33 @@ function WaitlistModal({ model, onClose }: { model: string; onClose: () => void 
   );
 }
 
-function EmptyState({
-  mode,
-  onPick,
-  connected,
-  onSkill,
-}: {
-  mode: ModeId;
-  onPick: (s: string) => void;
-  connected: boolean;
-  onSkill: (s: Skill) => void;
-}) {
-  const m = getMode(mode);
-  const Icon = MODE_ICON[mode];
+/** Ways to begin: tasks that set up the message for you, then whole questions to send. */
+function Ideas({ mode, onPick, onSkill }: { mode: ModeId; onPick: (s: string) => void; onSkill: (s: Skill) => void }) {
+  const skills = SKILLS.filter((s) => s.modes.includes(mode));
   return (
-    <div className="animate-fade-up py-8 text-center">
-      <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-paper-raised shadow-soft">
-        <OrbitMark className="h-8 w-8" />
-      </div>
-      <h1 className="font-serif text-2xl text-ink sm:text-3xl">How can Orbit help?</h1>
-      <p className="mx-auto mt-2 max-w-md text-sm text-ink-soft">
-        <span className="inline-flex items-center gap-1.5 align-middle">
-          <Icon className={`h-4 w-4 ${ACCENT[mode].dot}`} /> <strong className="font-medium">{m.name}</strong>
-        </span>{" "}
-        — {m.tagline}
-      </p>
-      {connected && (
-        <p className="mx-auto mt-2 text-xs text-ink-faint">
-          Free to use · no sign-in needed · sign in if you want your chats saved
-        </p>
-      )}
-      {!connected && (
-        <p className="mx-auto mt-3 max-w-md text-xs text-ink-faint">
-          Note: no model is connected, so replies are clearly-labeled samples until a provider key is added.
-        </p>
-      )}
-
-      <div className="mx-auto mt-7 grid max-w-2xl gap-3 sm:grid-cols-2">
-        {m.starters.map((s) => (
-          <button
-            key={s}
-            onClick={() => onPick(s)}
-            className="card px-4 py-3.5 text-left text-sm text-ink-soft transition hover:-translate-y-0.5 hover:text-ink hover:shadow-lift"
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      {/* One-tap task skills */}
-      <div className="mx-auto mt-7 max-w-2xl">
-        <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-ink-faint">
-          <Wand2 className="h-3.5 w-3.5" /> Quick skills — one tap sets up the prompt
-        </p>
-        <div className="flex flex-wrap justify-center gap-2">
-          {SKILLS.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => onSkill(s)}
-              className="chip gap-1 border-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink-soft transition hover:text-ink hover:shadow-soft"
-            >
-              <span>{s.icon}</span> {s.label}
+    <div className="mx-auto w-full max-w-3xl pt-1">
+      {skills.length > 0 && (
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0">
+          {skills.map((s) => (
+            <button key={s.id} type="button" onClick={() => onSkill(s)} className="chip shrink-0 py-1.5 text-sm transition-colors hover:border-beam-300 hover:bg-beam-50 hover:text-ink">
+              <s.icon className="h-4 w-4 text-ink-faint" /> {s.label}
             </button>
           ))}
         </div>
-      </div>
+      )}
+      <ul className="mt-4 grid sm:grid-cols-2 sm:gap-x-6">
+        {getMode(mode).starters.map((s) => (
+          <li key={s} className="border-b border-line">
+            <button type="button" onClick={() => onPick(s)} className="w-full rounded-lg px-2 py-3 text-left text-sm text-ink-soft transition-colors hover:bg-paper hover:text-ink">{s}</button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void; onExpand: () => void }) {
+function Bubble({ msg, waiting, onRetry, onExpand }: { msg: Message; waiting: boolean; onRetry: () => void; onExpand: () => void }) {
   const [copied, setCopied] = useState(false);
-  const isUser = msg.role === "user";
 
   function copy() {
     navigator.clipboard?.writeText(msg.content).then(() => {
@@ -1019,83 +823,54 @@ function Bubble({ msg, onRetry, onExpand }: { msg: Message; onRetry: () => void;
     });
   }
 
-  if (isUser) {
+  if (msg.role === "user") {
+    return <div className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-beam-100 px-4 py-2.5 text-base text-ink">{msg.content}</div>;
+  }
+
+  if (waiting) {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-clay-500 px-4 py-2.5 text-sm text-white shadow-soft">
-          {msg.content}
-        </div>
+      <div role="status" className="relative h-8 w-8">
+        <span className="absolute inset-[11px] rounded-full bg-sun-500" />
+        <span className="absolute inset-0 animate-[spin_1.1s_linear_infinite] rounded-full border border-line"><span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-beam-500" /></span>
+        <span className="sr-only">Orbit is thinking</span>
       </div>
     );
   }
 
+  const action = "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors hover:bg-paper-sunk hover:text-ink";
   return (
-    <div className="flex gap-3">
-      <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-line bg-paper-raised">
-        <OrbitMark className="h-5 w-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          {msg.mock && (
-            <span className="chip border-clay-100 bg-clay-50 text-clay-700">Sample reply</span>
-          )}
-          {msg.routerReason && (
-            <span className="chip inline-flex items-center gap-1 border-sage-200 bg-sage-50 text-sage-700">
-              <Zap className="h-3 w-3" /> {msg.routerReason}
-            </span>
-          )}
+    <div className="min-w-0">
+      {msg.mock && <p className="mb-2 w-fit rounded-full bg-sun-100 px-3 py-0.5 text-xs font-medium text-sun-700">Sample reply, not a real answer</p>}
+      {msg.error ? (
+        <div role="alert" className="rounded-xl bg-stop-50 px-4 py-3 text-sm text-stop-700">
+          {msg.error}
+          <button onClick={onRetry} className="mt-2 flex items-center gap-1.5 font-semibold underline-offset-4 hover:underline"><RotateCcw className="h-4 w-4" /> Try again</button>
         </div>
-        {msg.error ? (
-          <div className="rounded-xl border border-clay-100 bg-clay-50 px-3.5 py-2.5 text-sm text-clay-700">
-            {msg.error}
-            <button onClick={onRetry} className="btn-ghost mt-2 px-2 py-1 text-xs text-clay-700">
-              <RotateCcw className="h-3.5 w-3.5" /> Retry
-            </button>
-          </div>
-        ) : (
-          <ChatMarkdown text={msg.content} />
-        )}
+      ) : (
+        <ChatMarkdown text={msg.content} />
+      )}
 
-        {!msg.error && !!msg.citations?.length && (
-          <div className="mt-3 rounded-xl border border-sky-300 bg-sky-100/50 p-3">
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-700">
-              Sources
-            </p>
-            <ol className="space-y-1">
-              {msg.citations.map((c, i) => (
-                <li key={i} className="flex gap-1.5 text-xs">
-                  <span className="shrink-0 text-ink-faint">[{i + 1}]</span>
-                  <a
-                    href={c.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="truncate text-sky-700 hover:underline"
-                    title={c.url}
-                  >
-                    {c.title || c.url}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
+      {!msg.error && !!msg.citations?.length && (
+        <div className="mt-5 border-l-2 border-sky-300 pl-4">
+          <p className="text-sm font-semibold text-ink">Sources</p>
+          <ol className="mt-1 space-y-1 text-sm">
+            {msg.citations.map((c, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="shrink-0 text-ink-faint">[{i + 1}]</span>
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="truncate text-sky-700 hover:underline" title={c.url}>{c.title || c.url}</a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
-        {!msg.error && msg.content && (
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-faint">
-            <button onClick={copy} className="inline-flex items-center gap-1 hover:text-ink">
-              {copied ? <Check className="h-3.5 w-3.5 text-sage-500" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-            <button onClick={onExpand} className="inline-flex items-center gap-1 hover:text-ink">
-              <Maximize2 className="h-3.5 w-3.5" /> Expand
-            </button>
-            {msg.modelLabel && <span className="truncate">· {msg.modelLabel}</span>}
-            {!!msg.savedTokens && msg.savedTokens > 0 && (
-              <span className="text-sage-600">· saved ~{msg.savedTokens.toLocaleString()} tokens</span>
-            )}
-          </div>
-        )}
-      </div>
+      {!msg.error && msg.content && (
+        <div className="-ml-2 mt-3 flex flex-wrap items-center gap-1 text-xs text-ink-faint">
+          <button onClick={copy} className={action}>{copied ? <Check className="h-4 w-4 text-sage-500" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}</button>
+          <button onClick={onExpand} className={action}><Maximize2 className="h-4 w-4" /> More detail</button>
+          {msg.modelLabel && <span className="truncate px-2" title={msg.routerReason}>{msg.modelLabel}</span>}
+        </div>
+      )}
     </div>
   );
 }

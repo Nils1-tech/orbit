@@ -38,7 +38,7 @@ export function CheckFirst({ copy, facts, found, scenes = "" }: { copy: string; 
   const blanks = /\[[^\]\n]+\]/.test(copy);
   if (!claims.length && !blanks) return null;
   return (
-    <p className="mt-3 flex items-start gap-2 rounded-xl border border-clay-200 bg-clay-50 px-3 py-2 text-xs text-clay-700">
+    <p className="mt-3 flex items-start gap-2 rounded-xl border border-sun-200 bg-sun-50 px-3 py-2 text-xs text-sun-700">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>
         {claims.length > 0 && <>Not in your brief, so check it&apos;s true before you post: {claims.map((c, i) => <Fragment key={c}>{i > 0 && ", "}<strong>“{c}”</strong></Fragment>)}. </>}
@@ -56,7 +56,7 @@ export function AdsView({ ads, business, brief, found }: { ads: AdPack } & Commo
   return (
     <div className="space-y-8">
       <section>
-        <h3 className="text-sm font-semibold text-ink">Instagram and Facebook ads</h3>
+        <h3 className="text-base font-semibold text-ink">Instagram and Facebook ads</h3>
         <p className="mt-1 text-xs text-ink-faint">Three different moments to buy. Run them together and keep the one that works.</p>
         <div className="mt-3 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {ads.social.map((ad, i) => <SocialCard key={i} ad={ad} name={business.name} facts={facts} found={found} />)}
@@ -65,7 +65,7 @@ export function AdsView({ ads, business, brief, found }: { ads: AdPack } & Commo
 
       <section className="card p-5">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-ink">Google Search ad</h3>
+          <h3 className="text-base font-semibold text-ink">Google Search ad</h3>
           <CopyButton text={googleText(ads.google)} />
         </div>
         <p className="mt-1 text-xs text-ink-faint">
@@ -82,7 +82,7 @@ export function AdsView({ ads, business, brief, found }: { ads: AdPack } & Commo
       {ads.whatsapp && (
         <section className="card p-5">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-ink">WhatsApp message for old customers</h3>
+            <h3 className="text-base font-semibold text-ink">WhatsApp message for old customers</h3>
             <CopyButton text={ads.whatsapp} />
           </div>
           <p className="mt-3 max-w-xl whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-sage-100 px-4 py-3 text-sm text-ink">{ads.whatsapp}</p>
@@ -142,21 +142,21 @@ function SocialCard({ ad, name, facts, found }: { ad: SocialAd; name: string; fa
     <article className="card flex flex-col overflow-hidden">
       <p className="border-b border-line px-4 py-2 text-xs text-ink-soft"><span className="font-medium text-ink">Why this one:</span> {ad.angle}</p>
       <div className="flex items-center gap-2.5 px-4 pt-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-clay-500 text-sm font-semibold text-white">{[...name][0]?.toUpperCase()}</span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-beam-500 text-sm font-semibold text-white">{[...name][0]?.toUpperCase()}</span>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-semibold text-ink">{name}</p>
-          <p className="text-[11px] text-ink-faint">Sponsored · preview</p>
+          <p className="text-xs text-ink-faint">Sponsored (preview)</p>
         </div>
       </div>
       <p className="whitespace-pre-wrap break-words px-4 py-3 text-sm text-ink">{ad.primary}</p>
 
-      <div className="relative aspect-square bg-gradient-to-br from-clay-300 via-clay-500 to-clay-700">
+      <div className="relative aspect-square bg-beam-600">
         {picture && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={picture.src} alt={ad.image} className="absolute inset-0 h-full w-full object-cover" />
         )}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-14">
-          <p className="break-words font-serif text-2xl leading-snug text-white">{ad.headline}</p>
+          <p className="break-words display text-2xl leading-snug text-white">{ad.headline}</p>
         </div>
         {state === "making" && (
           <div className="absolute inset-0 grid place-items-center bg-ink/40 text-white">
@@ -173,7 +173,7 @@ function SocialCard({ ad, name, facts, found }: { ad: SocialAd; name: string; fa
       <div className="mt-auto px-4 pb-4">
         <CheckFirst copy={[ad.primary, ad.headline, ad.description].join("\n")} facts={facts} found={found} />
         {state === "failed" && (
-          <p className="mt-3 text-xs text-clay-700">The free image service didn&apos;t answer. It makes one picture at a time, so wait about 15 seconds and try again.</p>
+          <p className="mt-3 text-xs text-sun-700">The free image service didn&apos;t answer. It makes one picture at a time, so wait about 15 seconds and try again.</p>
         )}
         <div className="mt-3 flex flex-wrap gap-1">
           <CopyButton text={socialText(ad)} label="Copy ad" />
@@ -204,8 +204,8 @@ async function saveCreative(blob: Blob, headline: string, name: string) {
   g.drawImage(img, (size - img.width * scale) / 2, (size - img.height * scale) / 2, img.width * scale, img.height * scale);
 
   const css = getComputedStyle(document.documentElement);
-  const font = (weight: number, px: number, family: string) => `${weight} ${px}px ${css.getPropertyValue(family).trim() || "serif"}`;
-  g.font = font(500, 76, "--font-serif");
+  const font = (weight: number, px: number, family: string) => `${weight} ${px}px ${css.getPropertyValue(family).trim() || "sans-serif"}`;
+  g.font = font(600, 76, "--font-sans");
   const lines: string[] = [];
   for (const word of headline.split(/\s+/)) {
     const last = lines.at(-1);
@@ -244,14 +244,14 @@ export function ScriptView({ script, seconds, business, brief, found }: { script
     <div className="space-y-5">
       <div className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-ink">{total}-second reel</h3>
+          <h3 className="text-base font-semibold text-ink">{total}-second reel</h3>
           <div className="flex flex-wrap gap-1">
             {spoken && <CopyButton text={script.scenes.map((s) => s.say).filter(Boolean).join("\n")} label="Copy voiceover" />}
             <CopyButton text={scriptText(script)} label="Copy full script" />
           </div>
         </div>
         {spoken && (
-          <p className={`mt-1 text-xs ${voice > seconds * 1.15 ? "text-clay-700" : "text-ink-faint"}`}>
+          <p className={`mt-1 text-xs ${voice > seconds * 1.15 ? "text-sun-700" : "text-ink-faint"}`}>
             Spoken at an easy pace, the voiceover takes about {voice} seconds.
             {voice > seconds * 1.15 && " That's too long for this reel, so cut a line or press “Write again”."}
           </p>
@@ -262,7 +262,7 @@ export function ScriptView({ script, seconds, business, brief, found }: { script
             at += s.seconds;
             return (
               <li key={i} className="grid gap-x-5 gap-y-1.5 py-4 sm:grid-cols-[4.5rem_1fr]">
-                <span className="text-xs font-semibold tabular-nums text-clay-600">{from}–{at}s</span>
+                <span className="text-xs font-semibold tabular-nums text-beam-600">{from}–{at}s</span>
                 <div className="space-y-1.5 text-sm">
                   {s.say && <p className="text-base text-ink">“{s.say}”</p>}
                   <p className="text-ink-soft">{s.show}</p>
@@ -306,7 +306,7 @@ export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan
                   <span className="font-medium text-ink">{s.channel}</span>
                   <span className="shrink-0 tabular-nums text-ink">{s.percent}%{budget > 0 && ` · ${amounts[i].toLocaleString("en-IN")}`}</span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper-sunk"><div className="h-full rounded-full bg-clay-400" style={{ width: `${s.percent}%` }} /></div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper-sunk"><div className="h-full rounded-full bg-beam-400" style={{ width: `${s.percent}%` }} /></div>
                 <p className="mt-1.5 text-xs">{s.why}</p>
               </li>
             ))}
@@ -317,7 +317,7 @@ export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan
         <ol className="divide-y divide-line">
           {plan.days.map((d) => (
             <li key={d.day} className="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[4.5rem_1fr]">
-              <span className="text-xs font-semibold text-clay-600">Day {d.day}</span>
+              <span className="text-xs font-semibold text-beam-600">Day {d.day}</span>
               <div>
                 <p className="text-ink">{d.task}</p>
                 {d.post && <p className="mt-1 text-xs">Post: {d.post}</p>}
@@ -332,7 +332,7 @@ export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan
           <ol className="divide-y divide-line">
             {plan.weeks.map((w, i) => (
               <li key={i} className="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[4.5rem_1fr]">
-                <span className="text-xs font-semibold text-clay-600">Week {i + 2}</span>
+                <span className="text-xs font-semibold text-beam-600">Week {i + 2}</span>
                 <div><p className="font-medium text-ink">{w.goal}</p><p className="mt-1">{w.work}</p></div>
               </li>
             ))}
@@ -346,9 +346,9 @@ export function PlanView({ plan, business, brief, found }: { plan: MarketingPlan
 
 export function Box({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card p-5">
+    <section className="card p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
         {action}
       </div>
       <div className="mt-3 text-sm text-ink-soft">{children}</div>

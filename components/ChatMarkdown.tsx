@@ -20,7 +20,7 @@ const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } 
 export default function ChatMarkdown({ text }: { text: string }) {
   const tokens = useMemo(() => marked.lexer(tidy(text), { gfm: true, breaks: true }), [text]);
   return (
-    <div className="break-words text-sm leading-relaxed text-ink [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+    <div className="break-words leading-relaxed text-ink [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       {render(tokens)}
     </div>
   );
@@ -33,10 +33,10 @@ function render(tokens: Token[] | undefined): ReactNode {
 function renderToken(t: Tokens.Generic): ReactNode {
   switch (t.type) {
     case "paragraph":
-      return <p className="my-2.5">{render(t.tokens)}</p>;
+      return <p className="my-3">{render(t.tokens)}</p>;
     case "heading":
       return (
-        <p role="heading" aria-level={Math.min(6, t.depth + 1)} className={`mb-1.5 mt-4 font-semibold ${t.depth <= 2 ? "text-base" : ""}`}>
+        <p role="heading" aria-level={Math.min(6, t.depth + 1)} className={`mb-1.5 mt-4 font-semibold ${t.depth <= 2 ? "text-lg" : ""}`}>
           {render(t.tokens)}
         </p>
       );
@@ -58,7 +58,7 @@ function renderToken(t: Tokens.Generic): ReactNode {
       const align = (i: number) => ALIGN[table.align[i] ?? "left"];
       return (
         <div className="my-3 overflow-x-auto rounded-xl border border-line">
-          <table className="w-full border-collapse text-[13px]">
+          <table className="w-full border-collapse text-sm">
             <thead className="bg-paper-sunk">
               <tr>
                 {table.header.map((c, i) => (
@@ -125,14 +125,14 @@ function CodeBlock({ code, lang }: { code: string; lang?: string }) {
     });
   }
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-line bg-ink">
+    <div className="my-3 overflow-hidden rounded-xl border border-line bg-night">
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-paper/60">
+        <span className="text-xs font-medium text-night-text">
           {lang || "code"}
         </span>
         <button
           onClick={copy}
-          className="inline-flex items-center gap-1 text-[11px] text-paper/70 hover:text-white"
+          className="inline-flex items-center gap-1 text-xs text-night-text hover:text-white"
         >
           {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
           {copied ? "Copied" : "Copy"}

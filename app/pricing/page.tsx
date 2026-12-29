@@ -14,10 +14,10 @@ export const metadata: Metadata = {
 };
 
 function price(symbol: string, amount: number, period: string) {
-  if (amount === 0) return <span className="font-serif text-4xl text-ink">Free</span>;
+  if (amount === 0) return <span className="display text-4xl text-ink">Free</span>;
   return (
     <span className="flex items-baseline gap-1">
-      <span className="font-serif text-4xl text-ink">
+      <span className="display text-4xl text-ink">
         {symbol}
         {amount.toLocaleString()}
       </span>
@@ -36,7 +36,7 @@ export default function PricingPage() {
           <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-line bg-paper-raised shadow-soft">
             <OrbitMark className="h-9 w-9" />
           </div>
-          <h1 className="font-serif text-4xl text-ink sm:text-5xl">Simple pricing</h1>
+          <h1 className="display text-4xl text-ink sm:text-5xl">Simple pricing</h1>
           <p className="mx-auto mt-4 max-w-xl text-ink-soft">
             Orbit is free to use, every day. Upgrade only when you want more — deeper reasoning and
             a higher daily limit. No card needed to start.
@@ -49,15 +49,15 @@ export default function PricingPage() {
             <div
               key={plan.id}
               className={`relative flex flex-col rounded-2xl border bg-paper-raised p-6 shadow-soft ${
-                plan.highlight ? "border-clay-400 ring-1 ring-clay-300" : "border-line"
+                plan.highlight ? "border-beam-400 ring-1 ring-beam-300" : "border-line"
               }`}
             >
               {plan.highlight && (
-                <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-clay-500 px-3 py-1 text-[11px] font-semibold text-white">
+                <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-beam-500 px-3 py-1 text-xs font-semibold text-white">
                   <Sparkles className="h-3 w-3" /> Most capable
                 </span>
               )}
-              <h2 className="font-serif text-2xl text-ink">{plan.name}</h2>
+              <h2 className="display text-2xl text-ink">{plan.name}</h2>
               <div className="mt-2">{price(plan.currency, plan.price, plan.period)}</div>
               <p className="mt-2 text-sm text-ink-soft">{plan.tagline}</p>
 

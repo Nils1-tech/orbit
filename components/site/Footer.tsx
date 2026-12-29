@@ -2,55 +2,39 @@ import Link from "next/link";
 import { OrbitWordmark } from "@/components/Logo";
 import { CONTACT_EMAIL } from "@/lib/site";
 
+const LISTS = [
+  { title: "Orbit", links: [["What it does", "/product"], ["Marketing", "/marketing"], ["Images", "/image"], ["AI news", "/news"], ["Download", "/download"]] },
+  { title: "Start a chat", links: [["Everyday", "/chat#everyday"], ["Research", "/chat#research"], ["Study", "/chat#study"], ["Code", "/chat#code"]] },
+];
+
 export default function Footer() {
+  const link = "text-night-text hover:text-white";
   return (
-    <footer className="border-t border-line bg-paper-raised">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="flex flex-col justify-between gap-8 sm:flex-row">
+    <footer className="on-night bg-night text-white">
+      <div className="mx-auto max-w-6xl px-4 pb-8 pt-14 sm:px-6">
+        <div className="grid gap-10 sm:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <div className="max-w-xs">
             <OrbitWordmark />
-            <p className="mt-3 text-sm text-ink-soft">
-              One place to research, learn, write, and plan — with the right AI model for the task.
-            </p>
+            <p className="mt-3 text-sm text-night-text">Free AI for study, work and business.</p>
           </div>
-          <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">
-            <div>
-              <p className="mb-2 font-medium text-ink">Product</p>
-              <ul className="space-y-1.5 text-ink-soft">
-                <li><Link href="/product" className="hover:text-clay-600">Overview</Link></li>
-                <li><Link href="/marketing" className="hover:text-clay-600">Marketing</Link></li>
-                <li><Link href="/image" className="hover:text-clay-600">Images</Link></li>
-                <li><Link href="/news" className="hover:text-clay-600">News</Link></li>
-              </ul>
+          {LISTS.map((l) => (
+            <div key={l.title} className="text-sm">
+              <p className="font-semibold">{l.title}</p>
+              <ul className="mt-3 space-y-2">{l.links.map(([name, href]) => <li key={href}><Link href={href} className={link}>{name}</Link></li>)}</ul>
             </div>
-            <div>
-              <p className="mb-2 font-medium text-ink">Modes</p>
-              <ul className="space-y-1.5 text-ink-soft">
-                <li><Link href="/chat" className="hover:text-clay-600">Everyday</Link></li>
-                <li><Link href="/chat" className="hover:text-clay-600">Research</Link></li>
-                <li><Link href="/chat" className="hover:text-clay-600">Study</Link></li>
-                <li><Link href="/chat" className="hover:text-clay-600">Code</Link></li>
-              </ul>
-            </div>
-            <div>
-              <p className="mb-2 font-medium text-ink">About</p>
-              <ul className="space-y-1.5 text-ink-soft">
-                <li><Link href="/privacy" className="hover:text-clay-600">Privacy</Link></li>
-                <li><Link href="/terms" className="hover:text-clay-600">Terms</Link></li>
-                <li>
-                  {CONTACT_EMAIL ? (
-                    <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-clay-600">Support</a>
-                  ) : (
-                    <span className="text-ink-faint">Support (soon)</span>
-                  )}
-                </li>
-              </ul>
-            </div>
+          ))}
+          <div className="text-sm">
+            <p className="font-semibold">Good to know</p>
+            <ul className="mt-3 space-y-2">
+              <li><Link href="/privacy" className={link}>Privacy</Link></li>
+              <li><Link href="/terms" className={link}>Terms</Link></li>
+              {CONTACT_EMAIL && <li><a href={`mailto:${CONTACT_EMAIL}`} className={link}>Support</a></li>}
+            </ul>
           </div>
         </div>
-        <div className="mt-10 border-t border-line pt-6 text-xs text-ink-faint">
-          © {new Date().getFullYear()} Orbit. Orbit can make mistakes — check important information.
-        </div>
+        <p className="mt-12 border-t border-night-line pt-6 text-xs text-night-text">
+          © {new Date().getFullYear()} Orbit. Orbit can make mistakes, so check important information.
+        </p>
       </div>
     </footer>
   );

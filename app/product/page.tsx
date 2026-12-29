@@ -1,51 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  PencilLine,
-  Search,
-  GraduationCap,
-  ArrowRight,
-  Check,
-  MessagesSquare,
-  History,
-  ShieldCheck,
-  Zap,
-  Gauge,
-  Brain,
-  Rocket,
-  Code2,
-} from "lucide-react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
-import Reveal from "@/components/site/Reveal";
-import { EFFORT_TIERS, type EffortId } from "@/lib/models";
+import EffortLevels from "@/components/site/EffortLevels";
 import { PRODUCTS } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Product",
-  description:
-    "Orbit Bot: a friendly AI workspace with guided modes, a simple effort dial that picks the right model for you, saved history, and privacy by design.",
+  title: "What Orbit does",
+  description: "Chat, live web research, marketing for your business and pictures, free. Four modes and one dial for how hard Orbit thinks.",
 };
 
-const EFFORT_ICON: Record<EffortId, typeof Zap> = {
-  quick: Zap,
-  balanced: Gauge,
-  smart: Brain,
-  max: Rocket,
-};
-
-const MODE_CARDS = [
-  { icon: PencilLine, name: "Everyday", color: "text-clay-500", ring: "bg-clay-50", pts: ["Draft & revise writing", "Summarize what you paste", "Brainstorm & plan"] },
-  { icon: Search, name: "Research", color: "text-sky-500", ring: "bg-sky-100", pts: ["Structured answers", "Grounded follow-ups", "Real, clickable sources"] },
-  { icon: GraduationCap, name: "Study", color: "text-sage-500", ring: "bg-sage-100", pts: ["Explain simply", "Flashcards & quizzes", "Revision plans"] },
-  { icon: Code2, name: "Code", color: "text-ink", ring: "bg-paper-sunk", pts: ["Write & explain code", "Find & fix bugs", "Copy-ready code blocks"] },
+const MODES = [
+  { id: "everyday", name: "Everyday", items: ["Write and fix messages, emails and posts", "Shorten what you paste", "Turn a goal into steps"] },
+  { id: "research", name: "Research", items: ["Look things up on today's web", "Numbered sources you can open", "Follow-up questions on the same topic"] },
+  { id: "study", name: "Study", items: ["Hard topics in simple words", "Flashcards and quizzes", "A revision plan for your exam"] },
+  { id: "code", name: "Code", items: ["Write and explain code", "Find and fix bugs", "Code you can copy in one tap"] },
 ];
 
-const CAPS = [
-  { icon: MessagesSquare, title: "Guided modes", desc: "Everyday, Research, Study, and Code — each tuned for the task, all in one chat." },
-  { icon: Gauge, title: "Effort dial", desc: "Pick Quick, Balanced, Smart or Max — Orbit auto-selects the best model for the job. No model names to learn." },
-  { icon: History, title: "Saved history", desc: "Sign in and your chats are kept, so you can pick up where you left off and delete anytime." },
-  { icon: ShieldCheck, title: "Private by design", desc: "No sign-in needed, and signed-out chats aren't saved. Prompts go only to the AI services that answer them." },
+const PRIVACY = [
+  { name: "Signed out", text: "Nothing is saved. Close the tab and the chat is gone." },
+  { name: "Signed in", text: "Your chats stay with your account until you delete them." },
+  { name: "Who sees a question", text: "Only the AI services that answer it, and a web search service when Orbit looks something up." },
 ];
 
 export default function ProductPage() {
@@ -53,148 +28,51 @@ export default function ProductPage() {
     <>
       <Nav />
       <main className="pt-16">
-        {/* hero */}
-        <section className="relative overflow-hidden border-b border-line bg-paper-raised">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-70"
-            style={{ background: "radial-gradient(700px 400px at 80% 0%, rgba(214,116,74,0.14), transparent 60%)" }}
-          />
-          <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <Reveal className="max-w-2xl">
-              <span className="chip border-sage-300/40 bg-sage-100 text-sage-700">🛰️ Orbit Bot · Live</span>
-              <h1 className="mt-4 font-serif text-4xl text-ink sm:text-5xl">
-                Your multi-model AI workspace
-              </h1>
-              <p className="mt-4 text-lg text-ink-soft">
-                One private window to research, learn, write, and plan — with the right AI model for
-                each task, and none of the setup.
-              </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Link href="/chat" className="btn-primary px-6 py-3 text-base">
-                  Open Orbit <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link href="/news" className="btn-outline px-6 py-3 text-base">See what&apos;s new</Link>
-              </div>
-            </Reveal>
-          </div>
+        <section className="mx-auto max-w-6xl px-4 pb-6 pt-16 sm:px-6 lg:pt-24">
+          <h1 className="display max-w-3xl text-4xl leading-[1.06] sm:text-6xl">Everything Orbit can do for you</h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-soft">All of it is free, and you can start without signing in.</p>
         </section>
 
-        {/* capabilities */}
-        <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {CAPS.map((c, i) => (
-              <Reveal key={c.title} delay={i * 80}>
-                <div className="card h-full p-6">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-paper">
-                    <c.icon className="h-5 w-5 text-clay-500" />
-                  </div>
-                  <h3 className="mt-4 font-semibold text-ink">{c.title}</h3>
-                  <p className="mt-1.5 text-sm text-ink-soft">{c.desc}</p>
-                </div>
-              </Reveal>
+        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+          <ul className="overflow-hidden rounded-3xl bg-paper-raised">
+            {PRODUCTS.map((p) => (
+              <li key={p.slug} className="grid gap-x-10 gap-y-3 border-b border-line p-6 last:border-0 sm:p-8 md:grid-cols-[15rem_1fr_12rem] md:items-center">
+                <h2 className="display text-2xl leading-tight">{p.name}</h2>
+                <p className="max-w-xl text-ink-soft">{p.blurb}</p>
+                {p.live ? <Link href={p.href} className="btn-outline w-fit md:justify-self-end">{p.action}</Link> : <span className="text-sm text-ink-faint md:justify-self-end">Coming later</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+          <h2 className="display text-3xl leading-tight sm:text-4xl">Four modes, one window</h2>
+          <p className="mt-3 max-w-xl text-ink-soft">Each mode sets Orbit up for a kind of work. Switch whenever you like.</p>
+          <div className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {MODES.map((m) => (
+              <div key={m.id} className="border-t-2 border-ink pt-4">
+                <h3 className="text-lg font-semibold">{m.name}</h3>
+                <ul className="mt-3 space-y-2 text-sm text-ink-soft">{m.items.map((x) => <li key={x}>{x}</li>)}</ul>
+                <Link href={`/chat#${m.id}`} className="link mt-4 inline-block text-sm">Try {m.name}</Link>
+              </div>
             ))}
           </div>
         </section>
 
-        {/* modes detail */}
-        <section className="border-y border-line bg-paper-raised">
+        <section className="mt-14 bg-paper-raised">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <Reveal className="mx-auto max-w-2xl text-center">
-              <h2 className="font-serif text-3xl text-ink sm:text-4xl">Three modes, one window</h2>
-              <p className="mt-3 text-ink-soft">Switch anytime — Orbit adapts its guidance to the job.</p>
-            </Reveal>
-            <div className="mt-12 grid gap-5 md:grid-cols-3">
-              {MODE_CARDS.map((m, i) => (
-                <Reveal key={m.name} delay={i * 90}>
-                  <div className="card h-full p-6">
-                    <div className={`grid h-11 w-11 place-items-center rounded-xl ${m.ring}`}>
-                      <m.icon className={`h-5 w-5 ${m.color}`} />
-                    </div>
-                    <h3 className="mt-4 text-lg font-semibold text-ink">{m.name}</h3>
-                    <ul className="mt-3 space-y-2">
-                      {m.pts.map((p) => (
-                        <li key={p} className="flex items-center gap-2 text-sm text-ink-soft">
-                          <Check className={`h-4 w-4 ${m.color}`} /> {p}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
+            <h2 className="display text-3xl leading-tight sm:text-4xl">Choose how hard Orbit thinks</h2>
+            <p className="mt-3 max-w-xl text-ink-soft">Pick a level for each chat. Orbit finds the best AI it has for that level.</p>
+            <div className="mt-12"><EffortLevels /></div>
           </div>
         </section>
 
-        {/* effort levels */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <Reveal className="mx-auto max-w-2xl text-center">
-            <h2 className="font-serif text-3xl text-ink sm:text-4xl">One dial, not a menu of models</h2>
-            <p className="mt-3 text-ink-soft">
-              Just choose how hard Orbit should think. Behind the scenes Orbit picks the strongest
-              available model for that level — and saves your tokens on the easy stuff.
-            </p>
-          </Reveal>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {EFFORT_TIERS.map((t, i) => {
-              const Icon = EFFORT_ICON[t.id];
-              return (
-                <Reveal key={t.id} delay={i * 90}>
-                  <div className="card h-full p-6">
-                    <div className="flex items-center gap-2">
-                      <div className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-paper">
-                        <Icon className="h-5 w-5 text-clay-500" />
-                      </div>
-                      {t.id === "balanced" && (
-                        <span className="chip border-sage-300/40 bg-sage-100 text-sage-700">Default</span>
-                      )}
-                    </div>
-                    <h3 className="mt-3 text-lg font-semibold text-ink">{t.name}</h3>
-                    <p className="mt-1.5 text-sm text-ink-soft">{t.blurb}</p>
-                  </div>
-                </Reveal>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* family */}
-        <section className="border-t border-line bg-paper-raised">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <Reveal className="mx-auto max-w-2xl text-center">
-              <h2 className="font-serif text-3xl text-ink sm:text-4xl">The Orbit family</h2>
-              <p className="mt-3 text-ink-soft">Chat, research and marketing today, with more on the way.</p>
-            </Reveal>
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {PRODUCTS.map((p, i) => (
-                <Reveal key={p.slug} delay={i * 80}>
-                  <div className="card flex h-full flex-col p-6">
-                    <div className="flex items-center justify-between">
-                      <span className="text-3xl">{p.emoji}</span>
-                      <span className={`chip ${p.status === "Live" ? "border-sage-300/40 bg-sage-100 text-sage-700" : "text-ink-faint"}`}>
-                        {p.status}
-                      </span>
-                    </div>
-                    <h3 className="mt-4 text-lg font-semibold text-ink">{p.name}</h3>
-                    <p className="mt-2 flex-1 text-sm text-ink-soft">{p.blurb}</p>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* CTA */}
-        <section className="relative overflow-hidden bg-[#1c1510]">
-          <div className="absolute inset-0 opacity-90" style={{ background: "radial-gradient(700px 400px at 50% 0%, rgba(214,116,74,0.32), transparent 60%)" }} />
-          <div className="relative mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
-            <Reveal>
-              <h2 className="font-serif text-4xl text-[#fdf6ef] sm:text-5xl">Try Orbit Bot now</h2>
-              <p className="mx-auto mt-4 max-w-md text-[#e7dccf]/80">Free to start — open the workspace and ask anything.</p>
-              <Link href="/chat" className="btn mt-8 inline-flex bg-clay-500 px-6 py-3 text-base text-white shadow-lift hover:bg-clay-400">
-                Open Orbit <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Reveal>
-          </div>
+          <h2 className="display text-3xl leading-tight sm:text-4xl">What happens to your chats</h2>
+          <dl className="mt-8 grid gap-8 md:grid-cols-3">
+            {PRIVACY.map((p) => <div key={p.name}><dt className="text-lg font-semibold">{p.name}</dt><dd className="mt-1.5 text-ink-soft">{p.text}</dd></div>)}
+          </dl>
+          <Link href="/privacy" className="link mt-8 inline-block text-sm">Read the privacy page</Link>
         </section>
       </main>
       <Footer />

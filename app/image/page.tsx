@@ -2,10 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Image as ImageIcon,
   Download,
   RefreshCw,
-  Sparkles,
   Loader2,
   ExternalLink,
   Trash2,
@@ -135,19 +133,11 @@ export default function ImageStudio() {
   return (
     <div className="min-h-screen bg-paper">
       <Nav />
-      <main className="mx-auto max-w-5xl px-4 pb-20 pt-24 sm:px-6">
-        <div className="mb-6 flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-paper-raised">
-            <ImageIcon className="h-5 w-5 text-clay-500" />
-          </span>
-          <div>
-            <h1 className="font-serif text-2xl text-ink">Orbit Images</h1>
-            <p className="text-sm text-ink-soft">Describe anything — Orbit creates an image. Free.</p>
-          </div>
-        </div>
+      <main className="mx-auto max-w-5xl px-4 pb-24 pt-28 sm:px-6 lg:pt-36">
+        <h1 className="display text-4xl leading-[1.06] text-ink sm:text-5xl">Describe a picture and get it</h1>
+        <p className="mt-3 text-lg text-ink-soft">Free, and yours to download.</p>
 
-        {/* Prompt + controls */}
-        <div className="rounded-2xl border border-line bg-paper-raised p-3 shadow-soft">
+        <div className="mt-8 rounded-3xl border border-line bg-paper-raised p-3 shadow-lift transition-colors focus-within:border-beam-300">
           <textarea
             ref={taRef}
             value={prompt}
@@ -159,70 +149,42 @@ export default function ImageStudio() {
               }
             }}
             rows={3}
-            placeholder="A watercolour fox reading a book under a tree…"
-            className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-ink outline-none placeholder:text-ink-faint"
+            aria-label="What should the picture show?"
+            placeholder="A watercolour fox reading a book under a tree"
+            className="w-full resize-none bg-transparent px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:outline-none"
           />
-
-          {/* style quick-adds */}
-          <div className="mt-1 flex flex-wrap gap-1.5 px-1">
+          <div className="-mx-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-2">
             {STYLES.map((s) => (
-              <button
-                key={s}
-                onClick={() => setPrompt((p) => (p.trim() ? `${p.trim()}, ${s}` : s))}
-                className="chip border-line bg-paper text-ink-soft hover:text-ink"
-              >
-                + {s}
+              <button key={s} type="button" onClick={() => setPrompt((p) => (p.trim() ? `${p.trim()}, ${s}` : s))} className="chip shrink-0 transition-colors hover:border-beam-300 hover:bg-beam-50 hover:text-ink">
+                Add “{s}”
               </button>
             ))}
           </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-            <div className="flex items-center gap-1 rounded-lg border border-line bg-paper p-0.5">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+            <div role="radiogroup" aria-label="Shape" className="flex items-center gap-1">
               {Object.entries(SIZES).map(([k, v]) => (
-                <button
-                  key={k}
-                  onClick={() => setSize(k as keyof typeof SIZES)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                    size === k ? "bg-clay-500 text-white" : "text-ink-soft hover:text-ink"
-                  }`}
-                >
-                  {v.label}
+                <button key={k} type="button" role="radio" aria-checked={size === k} onClick={() => setSize(k as keyof typeof SIZES)}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${size === k ? "bg-beam-100 text-beam-700" : "text-ink-soft hover:bg-paper-sunk hover:text-ink"}`}>
+                  <span className="rounded-[3px] border-[1.5px] border-current" style={{ width: v.dims[0] / 75, height: v.dims[1] / 75 }} /> {v.label}
                 </button>
               ))}
             </div>
-            <button
-              onClick={() => run(prompt)}
-              disabled={!prompt.trim() || loading}
-              className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Creating…
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" /> Generate
-                </>
-              )}
+            <button type="button" onClick={() => run(prompt)} disabled={!prompt.trim() || loading} className="btn-primary px-6 py-3">
+              {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Making it…</> : "Make picture"}
             </button>
           </div>
         </div>
 
-        {/* Example prompts (empty state) */}
         {!current && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {EXAMPLES.map((ex) => (
-              <button
-                key={ex}
-                onClick={() => {
-                  setPrompt(ex);
-                  run(ex);
-                }}
-                className="rounded-xl border border-line bg-paper-raised px-3 py-2 text-left text-xs text-ink-soft shadow-soft hover:text-ink"
-              >
-                {ex}
-              </button>
-            ))}
+          <div className="mt-8">
+            <p className="text-sm font-medium text-ink">Or start with one of these</p>
+            <ul className="mt-2 grid sm:grid-cols-2 sm:gap-x-8">
+              {EXAMPLES.map((ex) => (
+                <li key={ex} className="border-b border-line">
+                  <button type="button" onClick={() => { setPrompt(ex); run(ex); }} className="w-full rounded-lg px-2 py-3 text-left text-sm text-ink-soft transition-colors hover:bg-paper-raised hover:text-ink">{ex}</button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -230,7 +192,7 @@ export default function ImageStudio() {
         {current && (
           <div className="mt-5">
             <div
-              className="relative mx-auto overflow-hidden rounded-2xl border border-line bg-paper-sunk shadow-soft"
+              className="relative mx-auto overflow-hidden rounded-3xl bg-paper-sunk"
               style={{ maxWidth: 560, aspectRatio: `${aw} / ${ah}` }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -251,13 +213,13 @@ export default function ImageStudio() {
                 <div className="absolute inset-0 grid place-items-center text-ink-soft">
                   <div className="flex flex-col items-center gap-2">
                     <Loader2 className="h-6 w-6 animate-spin" />
-                    <span className="text-xs">Creating your image…</span>
+                    <span className="text-sm">Making your picture…</span>
                   </div>
                 </div>
               )}
               {error && !loading && (
-                <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-clay-700">
-                  Couldn&apos;t create that image. Try again, or tweak the prompt.
+                <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-stop-700">
+                  That picture didn&apos;t come through. Try again, or change a few words.
                 </div>
               )}
             </div>
@@ -265,7 +227,7 @@ export default function ImageStudio() {
             {!error && (
               <div className="mx-auto mt-3 flex max-w-[560px] flex-wrap items-center justify-center gap-2">
                 <button onClick={regenerate} disabled={loading} className="btn-outline text-sm disabled:opacity-50">
-                  <RefreshCw className="h-4 w-4" /> Regenerate
+                  <RefreshCw className="h-4 w-4" /> Make another
                 </button>
                 <button onClick={() => download(current)} disabled={loading} className="btn-outline text-sm disabled:opacity-50">
                   <Download className="h-4 w-4" /> Download
@@ -283,8 +245,8 @@ export default function ImageStudio() {
         {shots.length > 1 && (
           <div className="mt-10">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">Recent</h2>
-              <button onClick={clearAll} className="inline-flex items-center gap-1 text-xs text-ink-faint hover:text-clay-600">
+              <h2 className="text-lg font-semibold text-ink">Your recent pictures</h2>
+              <button onClick={clearAll} className="inline-flex items-center gap-1 text-xs text-ink-faint hover:text-beam-600">
                 <Trash2 className="h-3.5 w-3.5" /> Clear
               </button>
             </div>
@@ -308,10 +270,8 @@ export default function ImageStudio() {
           </div>
         )}
 
-        <p className="mt-10 rounded-xl border border-line bg-paper-raised px-4 py-3 text-xs leading-relaxed text-ink-faint">
-          Images are made by a free, open image model, so results vary — try rephrasing or regenerating for a
-          different take. Generated images may be publicly accessible by their link, so avoid private or sensitive
-          details in prompts. Your recent images are saved only on this device.
+        <p className="mt-14 max-w-2xl text-sm text-ink-soft">
+          A free, open image model makes these, so results vary. Anyone who has a picture&apos;s link may be able to open it, so keep private details out of your description. Recent pictures are saved only on this device.
         </p>
       </main>
       <Footer />
